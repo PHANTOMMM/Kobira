@@ -1,0 +1,824 @@
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 80px;
+}
+body {
+  --g: #344dcb;
+  --ink: #191a22;
+  --mint: #edf1ff;
+  --paper: #fafafa;
+  --border: #e1e3eb;
+  --ring: 0 1px 3px #1116330a, 0 0 0 1px #171e390e;
+  margin: 0;
+  background: #f8f9fc;
+  color: var(--ink);
+  font:
+    400 16px/1.5 Jakarta,
+    Arial,
+    sans-serif;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+a,
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+a,
+button,
+summary {
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+  touch-action: manipulation;
+}
+button,
+a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  background: none;
+  border: none;
+  text-decoration: none;
+  font-weight: 550;
+  letter-spacing: -0.02em;
+  border-radius: 10px;
+}
+button {
+  padding: 9px 13px;
+}
+a:hover,
+button:hover {
+  background: #e8ecfa;
+}
+button:active,
+a:active {
+  transform: scale(0.97);
+}
+button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+*:focus-visible {
+  outline: 3px solid #3549ce;
+  outline-offset: 3px;
+}
+svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  font-weight: 550;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+b {
+  font-weight: 600;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  letter-spacing: -0.06em;
+  font-size: 26px;
+  font-weight: 700;
+}
+.brand svg,
+.global .brand svg {
+  color: var(--g);
+  width: 35px;
+  height: 34px;
+}
+.primary,
+.global .gactions .primary {
+  background: var(--g);
+  color: white;
+  box-shadow:
+    inset 0 1px 1px #ffffff57,
+    0 2px 6px #19359124;
+}
+.primary:hover,
+.global .primary:hover {
+  background: #273fae;
+}
+.outline {
+  border: 1px solid #d5d9e3;
+  background: white;
+}
+.wide {
+  width: 100%;
+  margin-block: 10px;
+}
+.folio {
+  background: #f9f8f5;
+}
+.folio header,
+.folio footer,
+.folio #features {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 4%;
+  gap: 16px;
+}
+.folio header {
+  position: sticky;
+  top: 0;
+  background: #f9f8f5ed;
+  backdrop-filter: blur(16px);
+  z-index: 5;
+}
+.folio nav {
+  display: flex;
+  gap: 22px;
+}
+.folio a {
+  font-size: 15px;
+}
+.folio .account,
+.launch a,
+.folio #features a {
+  border-radius: 40px;
+  padding: 0 21px;
+  background: #ebeae8;
+}
+.folio .account {
+  background: #1b1b20;
+  color: white;
+}
+.folio .intro {
+  text-align: center;
+  padding: clamp(46px, 6.6vw, 112px) 16px 0;
+}
+.intro h1 {
+  font-size: clamp(34px, 6.3vw, 102px);
+  letter-spacing: -0.068em;
+  line-height: 1.01;
+  font-weight: 520;
+}
+.intro p,
+.folio article p {
+  margin: 24px auto;
+  color: #555863;
+  max-width: 510px;
+  font-size: clamp(17px, 1.52vw, 22px);
+  line-height: 1.42;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.launch {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+.launch a {
+  min-height: 50px;
+  font-size: 16px;
+}
+.launch a.primary {
+  background: var(--g);
+}
+.launch a:hover,
+#features a:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px #16192613;
+}
+.vista {
+  isolation: isolate;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: clamp(390px, 33vw, 600px);
+  background: linear-gradient(#f9f8f5, #eef1fd 27%, #fce5d8 63%, #b5c3f5);
+  overflow: hidden;
+}
+.score {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.slip {
+  width: min(440px, 86vw);
+  background: #fffffffa;
+  padding: 22px 24px;
+  border-radius: 23px;
+  box-shadow:
+    0 2px 6px #1219490e,
+    0 24px 75px #0e1e6e33,
+    0 0 0 6px #ffffff4a;
+  transform: translateY(-5%);
+}
+.sliptop,
+.slipfoot,
+.sampleDue,
+.turn {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.sliptop {
+  color: var(--g);
+  font-size: 14px;
+  font-weight: 600;
+}
+.sliptop span {
+  margin-left: auto;
+  font-weight: 400;
+  color: #646777;
+  font-size: 13px;
+}
+.slip textarea,
+.sampleDue {
+  height: 86px;
+  width: 100%;
+  resize: none;
+  padding: 0;
+  margin: 18px 0 10px;
+  background: none;
+  border: 0;
+  font-size: 21px;
+  letter-spacing: -0.032em;
+  line-height: 1.35;
+  display: block;
+}
+.sampleDue {
+  display: flex;
+  justify-content: space-between;
+}
+.slipfoot {
+  justify-content: space-between;
+}
+.listen {
+  border-radius: 28px;
+  background: #1a1b23;
+  color: white;
+  font-size: 14px;
+  padding-inline: 16px;
+  flex: none;
+}
+.listen:hover,
+.folio .account:hover {
+  background: #373945;
+}
+.bars {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  overflow: hidden;
+}
+.bars i {
+  background: #5269ec;
+  width: 2px;
+  flex: none;
+  border-radius: 2px;
+}
+.slip:focus-within i {
+  animation: bounce 0.5s alternate 2;
+}
+.slip i:nth-child(odd) {
+  animation-delay: 0.15s;
+}
+@keyframes bounce {
+  to {
+    transform: scaleY(0.35);
+  }
+}
+.folio #features,
+.folio #how,
+.folio #faq {
+  margin: auto;
+  max-width: 1190px;
+  padding: 55px 5%;
+  border-bottom: 1px solid var(--border);
+}
+.folio #features h2 {
+  margin-right: auto;
+  font-size: 25px;
+}
+.folio #how {
+  text-align: center;
+  padding-block: 90px;
+}
+.switcher,
+.turn {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.switcher button[aria-pressed="true"] {
+  background: #e2e7ff;
+  color: #263eaa;
+}
+.folio article {
+  margin: 50px 0;
+  animation: appear 0.24s;
+}
+.folio article h2,
+.folio #faq h2 {
+  font-size: clamp(36px, 4vw, 60px);
+}
+.turn {
+  font-size: 14px;
+  gap: 22px;
+}
+.turn button {
+  border: 1px solid #c7c9d2;
+  border-radius: 100%;
+}
+.folio #faq {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  padding-block: 85px;
+  gap: 28px;
+}
+summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 19px 0;
+  font-weight: 500;
+  gap: 12px;
+  font-size: 18px;
+}
+details[open] svg {
+  transform: rotate(45deg);
+}
+details {
+  border-bottom: 1px solid #dcdce2;
+}
+details p {
+  padding-bottom: 20px;
+  color: #535767;
+}
+.folio footer {
+  padding-block: 36px;
+}
+.global {
+  max-width: 1380px;
+}
+.global small {
+  color: #5c6173;
+}
+.global main {
+  padding-block: 20px;
+}
+.global h1 {
+  font-size: clamp(32px, 3vw, 44px);
+  margin: 10px 0 18px;
+}
+.global h2 {
+  font-size: 22px;
+}
+.global header {
+  padding-block: 14px;
+}
+.global nav {
+  background: white;
+  border-radius: 16px;
+}
+.global nav [aria-current] {
+  background: #e8edff;
+  color: #2d43b3;
+}
+.global nav button {
+  border-radius: 11px;
+}
+.global .gcols {
+  gap: 26px;
+  grid-template-columns: minmax(0, 1.9fr) minmax(270px, 1fr);
+}
+.global .native,
+.global .facts,
+.global section,
+.global .gside,
+.global .menuGrid {
+  background: white;
+  border: 1px solid var(--border);
+  color: var(--ink);
+  border-radius: 18px;
+  box-shadow: 0 2px 4px #181d3803;
+}
+.global .native {
+  margin: 22px 0 12px;
+  padding-bottom: 5px;
+}
+.global .nativeRow {
+  border-color: var(--border);
+  font-size: clamp(17px, 1.6vw, 23px);
+  padding-block: 14px;
+}
+.global .nativeRow:hover {
+  background: #fafbff;
+  color: var(--ink);
+}
+.global .native small {
+  color: #5c6173;
+}
+.global .nativeRow span:last-child {
+  color: #984322;
+}
+.global .nativeRow > span:first-child {
+  color: #394057;
+  font-weight: 600;
+}
+.global .gactions {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(#ebefff, #ffe7d7);
+  padding: 44px 20px 20px;
+  border-radius: 18px;
+  overflow: hidden;
+  margin: 0 0 8px;
+  gap: 10px;
+}
+.global .gactions button {
+  min-height: 49px;
+  flex-direction: row;
+  border-radius: 40px;
+}
+.global .gactions .primary {
+  background: #171923;
+}
+.gactions + small {
+  font-size: 13px;
+}
+.global .gside > .outline,
+.global .menuGrid > .outline {
+  justify-content: flex-start;
+  border: 0;
+  border-bottom: 1px solid #eceef4;
+  border-radius: 0;
+  margin: 0;
+  gap: 15px;
+  padding: 15px 4px;
+}
+.global .gside > .outline svg {
+  color: var(--g);
+}
+.global .gside > .outline:hover,
+.global .menuGrid > .outline:hover {
+  background: #f3f5ff;
+}
+.global .gside .gline button:first-child {
+  text-align: left;
+  font-size: 15px;
+}
+.global .gside .gline {
+  flex-wrap: nowrap;
+}
+.global .gjob > span:nth-child(2) {
+  color: inherit;
+}
+.jobtitle {
+  display: block;
+}
+.jobtitle:first-letter {
+  text-transform: uppercase;
+}
+.global .gjob b {
+  font-size: 17px;
+}
+.global .gjob small {
+  font-weight: 400;
+}
+.global .gjob {
+  border-radius: 0;
+}
+.global dialog {
+  background: white;
+  color: var(--ink);
+  width: 540px;
+  padding: 24px;
+  border: 0;
+  border-radius: 24px;
+  max-height: 91dvh;
+  overscroll-behavior: contain;
+  box-shadow: 0 22px 80px #11163c25;
+}
+.global dialog::backdrop {
+  background: #10162762;
+  backdrop-filter: blur(5px);
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+.global dialog[open] {
+  animation: appear 0.22s;
+}
+.global dialog > .gline:first-child {
+  flex-wrap: nowrap;
+  margin-bottom: 12px;
+}
+.global dialog button[aria-label="Close"] {
+  background: #f3f4f8;
+  border-radius: 50%;
+  flex: none;
+}
+.global dialog p,
+.global dialog h3 {
+  margin: 12px 0;
+}
+.global dialog label {
+  font-size: 14px;
+  font-weight: 550;
+}
+.global dialog :is(input, textarea, select) {
+  margin-top: 5px;
+  font-weight: 400;
+  border-color: #c5c9d7;
+}
+.global dialog .check input {
+  margin: 0;
+  flex: none;
+}
+.global dialog .facts {
+  background: #f5f7ff;
+  border-color: #dee3fa;
+}
+.global .shadow {
+  border-color: var(--g);
+}
+.global [role="status"] {
+  position: fixed;
+  right: 5%;
+  bottom: 96px;
+  z-index: 4;
+  border-radius: 12px;
+  background: #151728;
+  color: white;
+  padding: 11px 18px;
+  pointer-events: none;
+}
+.global img {
+  max-width: 100%;
+}
+.global a {
+  color: var(--g);
+}
+.global header a {
+  color: inherit;
+}
+.global a:hover {
+  background: var(--mint);
+}
+.global dialog .outline {
+  margin: 4px 0;
+}
+.global .gline > button.outline {
+  color: #2940ae;
+  font-size: 15px;
+}
+.global .gline > small {
+  font-weight: 400;
+}
+.global .gcols > div:first-child > p {
+  color: #585e70;
+}
+.global .printInvoice {
+  white-space: pre-wrap;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+}
+@media (min-width: 801px) {
+  .global {
+    display: grid;
+    grid-template-columns: 185px 1fr;
+    column-gap: 4%;
+  }
+  .global header {
+    grid-column: 1/-1;
+  }
+  .global nav {
+    flex-direction: column;
+    align-self: start;
+    max-width: none;
+    box-shadow: none;
+    background: none;
+    top: 24px;
+    padding: 0;
+    margin-top: 35px;
+  }
+  .global nav button {
+    justify-content: flex-start;
+    gap: 14px;
+  }
+  .global main {
+    padding-top: 27px;
+  }
+  .global .gactions + small {
+    font-size: 14px;
+  }
+}
+@media (min-width: 801px) and (max-width: 1080px) {
+  .global {
+    grid-template-columns: 150px 1fr;
+  }
+  .global .gcols {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 800px) {
+  .folio header {
+    padding: 10px 16px;
+  }
+  .folio nav {
+    display: none;
+  }
+  .brand {
+    font-size: 23px;
+  }
+  .brand svg {
+    width: 31px;
+  }
+  .folio .account {
+    font-size: 14px;
+    padding-inline: 15px;
+  }
+  .intro h1 {
+    font-size: clamp(31px, 9.55vw, 66px);
+    line-height: 1.06;
+  }
+  .intro p {
+    margin: 18px auto 22px;
+    max-width: 375px;
+  }
+  .launch {
+    gap: 7px;
+  }
+  .launch a {
+    font-size: 14px;
+    padding: 0 16px;
+    min-height: 46px;
+  }
+  .slip {
+    padding: 18px;
+  }
+  .slip textarea,
+  .sampleDue {
+    font-size: 19px;
+  }
+  .vista {
+    min-height: 380px;
+  }
+  .folio #features {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 32px 16px;
+  }
+  .folio #features h2 {
+    width: 100%;
+    margin-bottom: 10px;
+  }
+  .folio #features a {
+    font-size: 14px;
+    padding-inline: 14px;
+  }
+  .folio #faq {
+    grid-template-columns: 1fr;
+  }
+  .folio #how,
+  .folio #faq {
+    padding-block: 54px;
+  }
+  .switcher {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .switcher button {
+    font-size: 14px;
+    padding: 8px;
+  }
+  .folio footer a {
+    font-size: 14px;
+  }
+  .global {
+    padding-inline: 16px;
+  }
+  .global header {
+    padding-block: 7px;
+  }
+  .global main {
+    padding-top: 13px;
+  }
+  .global .gactions {
+    padding: 33px 10px 11px;
+    gap: 6px;
+  }
+  .global .gactions button {
+    font-size: 14px;
+    min-height: 45px;
+    gap: 5px;
+  }
+  .global .gactions + small {
+    font-size: 12px;
+  }
+  .global .native {
+    margin: 16px 0 4px;
+  }
+  .global .nativeRow {
+    font-size: 16px;
+    padding-block: 11px;
+  }
+  .global .native .gline {
+    margin-bottom: 11px;
+  }
+  .global .nativeRow small {
+    font-size: 11px;
+  }
+  .global nav {
+    box-shadow:
+      0 6px 26px #1820451c,
+      0 0 0 1px #111a4012;
+    background: #ffffffef;
+  }
+  .global dialog {
+    padding: 18px 16px 30px;
+    border-radius: 22px 22px 0 0;
+  }
+  .global .gjob b {
+    font-size: 16px;
+  }
+  .global .gjob small {
+    font-size: 13px;
+  }
+  .global .gjob {
+    gap: 6px;
+  }
+  .global .gcols {
+    gap: 18px;
+  }
+  .global .outline {
+    font-size: 15px;
+  }
+  .global h1 {
+    margin-bottom: 12px;
+  }
+  .global .gline h2 {
+    margin-block: 16px;
+  }
+}
+@media (max-width: 365px) {
+  .launch a,
+  .folio #features a {
+    padding-inline: 11px;
+  }
+  .global nav button {
+    padding-inline: 5px;
+  }
+  .global .native {
+    padding-inline: 10px;
+  }
+  .global .gactions button {
+    font-size: 13px;
+  }
+  .folio .slip textarea {
+    font-size: 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  html {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media print {
+  body:has(.printInvoice) .global > :not(dialog),
+  dialog:has(.printInvoice) > :not(.printInvoice) {
+    display: none !important;
+  }
+  .global dialog:has(.printInvoice) {
+    position: static;
+    max-height: none;
+    box-shadow: none;
+  }
+}

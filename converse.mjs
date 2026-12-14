@@ -1,0 +1,372 @@
+import { spokenAmounts } from "./orders.mjs";
+import { codes, amount, major } from "./global.mjs";
+import { requireThat as ok } from "./ledger.mjs";
+// Supervised multinomial classifier with field-level safety gates.
+const corpus = {
+  Booking: "book appointment shoot reserve schedule session booked appointment",
+  Order:
+    "commissioned ordered approved project quote requested agreed ordered deposit delivery spent materials",
+  Payment:
+    "paid pay sent transferred settled received deposit another remitted wired paid",
+  Sale: "bought purchased took sold units each bought handed",
+  Expense: "spent paid for expense purchased on cost overhead spent fuel",
+  Correct: "actually not instead correct amend wrong",
+  Invoice: "generate create invoice bill invoice",
+  Preview: "discount preview what if everyone discount",
+  Query: "how much owe balance owes outstanding what left costs",
+};
+const tokens = (t) => t.toLowerCase().match(/[\p{L}]+/gu) || [],
+  vocab = new Set(tokens(Object.values(corpus).join(" "))),
+  model = Object.entries(corpus).map(([k, t]) => [k, tokens(t)]);
+export function classify(t) {
+  let x = tokens(t).filter((a) => vocab.has(a));
+  ok(x.length, "Please describe an order, sale, expense or payment.");
+  return model
+    .map(([k, a]) => [
+      k,
+      x.reduce(
+        (n, w) =>
+          n +
+          Math.log(
+            (1 + a.filter((z) => z === w).length) / (a.length + vocab.size),
+          ),
+        0,
+      ),
+    ])
+    .sort((a, b) => b[1] - a[1])[0][0];
+}
+const words =
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(
+      " ",
+    ),
+  names = {
+    naira: "NGN",
+    "₦": "NGN",
+    "£": "GBP",
+    "€": "EUR",
+    pounds: "GBP",
+    euros: "EUR",
+    "₹": "INR",
+  };
+export function interpret(s, text, today) {
+  ok(text?.trim() && text.length <= 700, "Enter a short description.");
+  let raw = text.trim().replace(/’/g, "'");
+  let t = spokenAmounts(raw.replace(/(\d+\.\d+) thousand/gi, "$1k"))
+      .replace(/[.!?]+$/, "")
+      .replace(/\s+/g, " "),
+    kind = classify(t),
+    ambiguous = false;
+  const money = new RegExp(
+    "\\b(?:" +
+      codes.join("|") +
+      "|naira|dollars?|pounds|euros)(?![a-z])|[₦£€$₹]",
+    "gi",
+  );
+  let explicit = [];
+  t = t
+    .replace(money, (w) => {
+      if (/dollars?|\$/i.test(w)) {
+        let ds = s.accepted.filter((c) =>
+          ["USD", "CAD", "AUD", "SGD"].includes(c),
+        );
+        ok(ds.length, "Enable a dollar currency first.");
+        ambiguous ||= ds.length !== 1 || w === "$";
+        explicit.push(ds[0]);
+      } else explicit.push(names[w.toLowerCase()] || w.toUpperCase());
+      return " ";
+    })
+    .replace(/\s+/g, " ")
+    .trim();
+  ok(
+    new Set(explicit).size < 2,
+    "Separate different currencies in manual review.",
+  );
+  let currency = explicit[0] || s.currency;
+  ok(s.accepted.includes(currency), "Enable " + currency + " in settings.");
+  const norm = (n) =>
+    major(amount(n.replace(/[.,]$/, ""), currency, s.locale), currency).replace(
+      /\.0+$/,
+      "",
+    );
+  let d = {
+    kind,
+    text,
+    currency,
+    ambiguous,
+    explicitCode: explicit[0],
+    date: today,
+  };
+  let known = s.people.flatMap((p, i) =>
+    [p, ...(s.aliases?.[i] || [])]
+      .filter(
+        (x) =>
+          x &&
+          (
+            " " +
+            t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ") +
+            " "
+          ).includes(" " + x.toLowerCase() + " "),
+      )
+      .map(() => p),
+  );
+  let customer = known.length === 1 ? known[0] : undefined;
+  if (/\b(if|suppose|imagine|preview|would|could|might|what if)\b/i.test(t)) {
+    if (/everyone paid/i.test(t)) return { ...d, kind: "Everyone" };
+    let x = t.match(/(\d+(?:\.\d+)?k?)\s*(%)?\s*discount/i);
+    ok(x, "Only a discount or all balances can be previewed.");
+    return {
+      ...d,
+      kind: "Preview",
+      customer,
+      value: x[2] ? x[1] : norm(x[1]),
+      percent: !!x[2],
+    };
+  }
+  if (
+    raw.includes("?") ||
+    /^(how|what|is|did|when|who|has|show|check)\b/i.test(t)
+  ) {
+    ok(
+      /owe|balance|paid|left|cost|outstanding/i.test(t),
+      "Ask about a confirmed balance.",
+    );
+    return { ...d, kind: "Query", customer };
+  }
+  if (kind === "Invoice" || /\binvoice\b/i.test(t))
+    return { ...d, kind: "Invoice", customer };
+  let nums = () =>
+    [...t.matchAll(/\d[\d,.]*\d(?:k)?|\d[k]?/gi)].map((m) => norm(m[0]));
+  if (/actually|correct|instead/i.test(t)) {
+    let a = nums();
+    ok(a.length, "Which amount is correct?");
+    return {
+      ...d,
+      kind: "Correct",
+      customer,
+      value: a[0],
+      original: a[1],
+      label: t.match(/^(?:the )?(.+?) for /i)?.[1],
+      reason: "Corrected cost",
+    };
+  }
+  ok(
+    !/\b(?:also|delete|ignore|send|maybe|tomorrow|yesterday|not|never|might|cancel|will pay|didn.t)\b/i.test(
+      t,
+    ) && !/-\d/.test(t),
+    "Check the date or separate these actions manually.",
+  );
+  let num = t.replace(/\b[a-z]+\b/gi, (w) =>
+    words.includes(w.toLowerCase())
+      ? String(words.indexOf(w.toLowerCase()))
+      : w,
+  );
+  if (/\b(bought|took|sold|purchased)\b/i.test(t)) {
+    let matches = s.products.flatMap((p, i) =>
+      [p.name, ...(p.aliases || [])].some(
+        (a) =>
+          (
+            " " +
+            t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ") +
+            " "
+          ).includes(" " + a.toLowerCase().replace(/s$/, "") + " ") ||
+          (
+            " " +
+            t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ") +
+            " "
+          ).includes(" " + a.toLowerCase().replace(/s$/, "") + "s "),
+      )
+        ? [i]
+        : [],
+    );
+    let variants = matches.filter(
+      (i) =>
+        s.products[i].variant &&
+        t.toLowerCase().includes(s.products[i].variant.toLowerCase()),
+    );
+    if (variants.length) matches = variants;
+    let product = matches.length === 1 ? matches[0] : undefined,
+      p = s.products[product],
+      q = num.match(/(?:bought|took|purchased|sold)\s+(\d+(?:\.\d+)?)/i)?.[1],
+      paid = num.match(/paid\s+(for )?(\d+(?:\.\d+)?k?)/i),
+      price = num.match(/(?:at|for) (\d+(?:\.\d+)?k?) each/i)?.[1];
+    ok(q, "Enter the quantity manually.");
+    ok(
+      !/\b(spent|plus|expense|ordered|refunded|returned)\b/i.test(num) &&
+        (num.match(/\bpaid\b/gi) || []).length <= 1,
+      "Separate the other action.",
+    );
+    ok(
+      !/\b(?:at|for)\s+\d/i.test(
+        num
+          .replace(/paid for [\d.,]+/i, "")
+          .replace(/(?:at|for) [\d.,]+k? each/i, ""),
+      ),
+      "Is that per unit or altogether? Check the catalog price and re-enter.",
+    );
+    ok(!/\bpaid\b/i.test(num) || paid, "Enter the payment explicitly.");
+    if (p) {
+      currency = p.currency || s.original;
+      ok(
+        !explicit.length || explicit[0] === currency,
+        "Product currency conflicts with the message.",
+      );
+      ok(
+        !price || amount(price, currency, s.locale) === p.price,
+        "Price differs from the catalog. Check the unit price.",
+      );
+      let unit = num.split(q)[1]?.trim().split(" ")[0];
+      if (/\bof\b/i.test(num) && unit)
+        ok(
+          unit.toLowerCase().replace(/s$/, "") ===
+            p.unit.toLowerCase().replace(/s$/, ""),
+          "Confirm the unit in the catalog.",
+        );
+    }
+    return {
+      ...d,
+      kind: "Sale",
+      currency,
+      customer:
+        customer ||
+        t.split(/ (?:bought|took|purchased) /i)[0].replace(/^sold .+$/i, ""),
+      product,
+      quantity: q,
+      paidUnits: paid?.[1] ? paid[2] : "",
+      deposit: paid && !paid[1] ? norm(paid[2]) : "",
+      question: !p
+        ? "Choose the matching product and confirm its price."
+        : !paid
+          ? "Check whether the customer paid."
+          : "",
+    };
+  }
+  let expense = t.match(
+    /^(?:i |we )?(?:spent|paid|expense)\s+([\d.,]+k?)\s+(?:on|for)\s+(.+)$/i,
+  );
+  if (expense) {
+    ok(!/\band\b.*\d/i.test(expense[2]), "Enter expenses separately.");
+    return {
+      ...d,
+      kind: "Expense",
+      description: expense[2],
+      value: norm(expense[1]),
+    };
+  }
+  let verb = t.match(
+    /\b(ordered|booked|book|approved|commissioned|requested|reserve|schedule|agreed)\b/i,
+  );
+  if (verb) {
+    let booking = /book|reserve|schedule/i.test(verb[1]),
+      head = t.slice(0, verb.index).trim(),
+      tail = t
+        .slice(verb.index + verb[0].length)
+        .trim()
+        .replace(/^(?:a|an|the) /i, ""),
+      price = tail.match(/\d+(?:[,.]\d+)*k?/i);
+    ok(price, "Enter the agreed price.");
+    let label = tail
+        .slice(0, price.index)
+        .replace(/ for $/i, "")
+        .trim(),
+      rest = tail.slice(price.index + price[0].length).trim();
+    if (!label) {
+      let part = rest.split(/(?:[.] | and | paid | for |$)/i)[0];
+      label = part;
+      rest = rest.slice(part.length);
+    }
+    if (!head) {
+      let to = rest.match(/^\s*for (.+?)(?:[.,]| and |$)/i);
+      head = to?.[1];
+      if (to) rest = rest.slice(to[0].length);
+    }
+    let dep = rest.match(/(?:paid|deposit(?: of)?)\s+([\d.,]+k?)/i),
+      delivery = rest.match(
+        /next (sunday|monday|tuesday|wednesday|thursday|friday|saturday)/i,
+      ),
+      date = "";
+    if (delivery) {
+      let dt = new Date(today + "T12:00Z");
+      dt.setUTCDate(
+        dt.getUTCDate() +
+          (([
+            "sunday",
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+          ].indexOf(delivery[1].toLowerCase()) -
+            dt.getUTCDay() +
+            7) %
+            7 || 7),
+      );
+      date = dt.toISOString().slice(0, 10);
+    }
+    let costs = [],
+      spent = rest.split(/\bspent\s+/i)[1];
+    if (spent) {
+      for (let part of spent
+        .replace(/ for (her|his|their) .+$/i, "")
+        .split(/ and /i)) {
+        let cost = part.match(/^([\d.,]+k?) on (.+)$/i);
+        ok(cost, "Check each cost.");
+        costs.push({ label: cost[2], value: norm(cost[1]), currency });
+      }
+    }
+    let unknown = rest
+      .split(/(?:i |we )?spent /i)[0]
+      .replace(
+        /(?:she |he |they )?(?:paid|deposit(?: of)?)\s+[\d.,]+k?(?: today)?/i,
+        "",
+      )
+      .replace(/delivery (?:is )?next \w+/i, "")
+      .replace(/(?:final )?payment is due on delivery/i, "")
+      .replace(/\band\b|[.,\s]/gi, "");
+    ok(
+      !unknown && head && label,
+      "Check the customer, order and remaining words manually.",
+    );
+    return {
+      ...d,
+      kind: booking ? "Booking" : "Order",
+      customer: head,
+      description: label,
+      value: norm(price[0]),
+      deposit: dep ? norm(dep[1]) : "",
+      delivery: date,
+      terms: /due on delivery/i.test(rest) ? "Due on delivery" : "",
+      costs,
+    };
+  }
+  let pay = t.match(
+    /\b(paid|pay|sent|transferred|wired|remitted|received|settled)\b/i,
+  );
+  if (
+    pay &&
+    (kind === "Payment" || /off (?:her |his |their )?(?:debt|balance)/i.test(t))
+  ) {
+    let a = nums(),
+      who =
+        t
+          .slice(0, pay.index)
+          .replace(/\b(?:just|don|has|already|recently)\b/gi, "")
+          .trim() || t.match(/from (.+?)(?: today)?$/i)?.[1];
+    ok(
+      a.length === 1 && !/\band\b/i.test(t),
+      "Enter one explicit payment amount and currency.",
+    );
+    ok(
+      !/\b(?:bought|spent|ordered|later)\b/i.test(t),
+      "Separate the other action.",
+    );
+    ok(
+      explicit.length || Number(a[0]) >= 100 || /\d+k/i.test(t),
+      "Confirm the full amount and currency.",
+    );
+    return { ...d, kind: "Payment", customer: customer || who, value: a[0] };
+  }
+  throw Error(
+    "Could not confidently match this. Edit the wording or use Manual.",
+  );
+}

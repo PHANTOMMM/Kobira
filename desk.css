@@ -1,0 +1,497 @@
+body:has(.global) {
+  background: #f9f8f5;
+}
+.global {
+  --border: #e4e3e1;
+  --ink: #191a22;
+  max-width: 1510px;
+}
+.global header {
+  border: 0;
+}
+.global header > button {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 36px;
+  font-size: 15px;
+  gap: 12px;
+}
+.global header > button svg {
+  width: 17px;
+}
+.global main > .gline:first-child small {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+.global main > .gline:first-child svg {
+  width: 16px;
+}
+.global h1 {
+  letter-spacing: -0.06em;
+  font-weight: 550;
+  margin: 0 0 16px;
+}
+.global main > .gline:first-child {
+  align-items: baseline;
+}
+.global .gcols {
+  grid-template-columns: minmax(0, 1.9fr) minmax(262px, 1fr);
+  gap: 20px;
+}
+.skyline {
+  grid-column: 1/-1;
+}
+.skyline > small {
+  font-size: 12px;
+  margin: 7px 4px 0;
+}
+.horizon {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  border-radius: 26px;
+  background: linear-gradient(
+    165deg,
+    #e1eaff 0%,
+    #f3f1fa 36%,
+    #ffe4d5 65%,
+    #f6b08c
+  );
+  padding: 26px 34px 27px;
+  container-type: inline-size;
+  --heroSize: 76px;
+}
+.horizon .score {
+  width: 110%;
+  height: 100%;
+  top: 0;
+  left: -4%;
+  mask-image: linear-gradient(100deg, transparent 15%, #0002 32%, black 68%);
+}
+.sun {
+  width: 140px;
+  aspect-ratio: 1;
+  position: absolute;
+  right: 15%;
+  top: 14%;
+  border-radius: 50%;
+  background: linear-gradient(#fffdf2, #ffebba 65%, #ffb16b);
+  z-index: -1;
+  box-shadow: 0 0 55px #ffcfad99;
+}
+.summaryHead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.global .summaryHead select {
+  border-radius: 40px;
+  width: auto;
+  padding: 3px 12px;
+  background: #ffffffa8;
+  border: 1px solid #ffffffd6;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.global .sumLink {
+  padding: 0;
+  gap: 15px;
+  line-height: 1.04;
+  letter-spacing: -0.068em;
+  margin: 4px 0;
+  background: none;
+  max-width: 100%;
+}
+.headlineSum {
+  letter-spacing: -0.065em;
+  font-weight: 550;
+}
+.sumLink svg {
+  width: 28px;
+  height: 28px;
+  opacity: 0.7;
+}
+.sumLink:hover svg {
+  transform: translate(2px, -2px);
+}
+.subSum {
+  color: #454859;
+  font-size: 15px;
+}
+.global .horizon .gactions {
+  margin-top: 24px;
+  padding: 0;
+  gap: 9px;
+  background: none;
+  border-radius: 0;
+  overflow: visible;
+}
+.global .horizon .gactions button {
+  flex: none;
+  padding-inline: 24px;
+  min-height: 48px;
+  box-shadow: 0 1px 5px #11215612;
+}
+.global .horizon .gactions button:not(.primary):hover {
+  background: #e8ecff;
+}
+.global .native,
+.global .gside,
+.worklist {
+  margin: 0;
+  border: 1px solid var(--border);
+  box-shadow: none;
+  background: white;
+  border-radius: 20px;
+  padding: 22px 24px 9px;
+}
+.global .native .gline > b,
+.global .gside h2,
+.global .worklist h2 {
+  font-size: 21px;
+  font-weight: 550;
+  letter-spacing: -0.045em;
+}
+.global .native .gline {
+  margin: 0 0 20px;
+}
+.global .native .gline small {
+  font-size: 13px;
+}
+.moneyKey,
+.global .nativeRow {
+  display: grid;
+  grid-template-columns: 0.94fr 1.15fr 1fr 1fr;
+  gap: 6px;
+  text-align: right;
+}
+.moneyKey {
+  color: #62646f;
+  font-size: 13px;
+  padding: 0 0 9px;
+}
+.moneyKey span:first-child {
+  text-align: left;
+}
+.global .nativeRow {
+  padding: 14px 0;
+  align-items: center;
+}
+.global .nativeRow b {
+  font-size: 18px;
+  font-weight: 550;
+  letter-spacing: -0.035em;
+}
+.global .nativeRow span:last-child {
+  color: #253d9f;
+}
+.global .nativeRow > span:first-child {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  color: #252936;
+}
+.global .nativeRow i {
+  width: 9px;
+  height: 9px;
+  border-radius: 100%;
+  background: #536ae6;
+}
+.nativeRow:nth-child(3n + 1) i {
+  background: #e29152;
+}
+.nativeRow:nth-child(3n + 2) i {
+  background: #9276c6;
+}
+.global .nativeRow small {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.worklist {
+  margin-top: 20px;
+  padding-top: 12px;
+}
+.global .worklist .gline button {
+  border: 0;
+  background: #eef0ff;
+  border-radius: 40px;
+}
+.global .gjob:has(.clientMark) > span:first-child {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 12px;
+}
+.clientMark {
+  grid-row: 1/3;
+  background: #e8edff;
+  color: #3445a4;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-weight: 550;
+}
+.gjob:nth-child(odd) .clientMark {
+  background: #ffe9d7;
+  color: #874521;
+}
+.global .gjob:last-child {
+  border: 0;
+}
+.global .gside > .outline {
+  font-size: 15px;
+  padding: 12px 0;
+  border: 0;
+  gap: 12px;
+}
+.global .gside > .outline svg {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: #eef1ff;
+  padding: 8px;
+}
+.global .gside > .outline:nth-of-type(2) svg {
+  background: #fff0df;
+  color: #924820;
+}
+.global .gside > .outline:nth-of-type(3) svg {
+  background: #f3edfe;
+  color: #644098;
+}
+.global .gside > .outline:nth-of-type(4) svg {
+  background: #f0f1f5;
+  color: #333744;
+}
+.global .gside h2 {
+  margin-bottom: 10px;
+}
+.global .gside .pulseTitle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-top: 1px solid var(--border);
+  padding-top: 22px;
+}
+.pulseTitle svg {
+  color: #4053d5;
+}
+.global .gside .gline button:first-child {
+  padding-left: 0;
+}
+.toolsNav {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+  margin-top: 16px;
+  padding-top: 16px;
+  gap: 6px;
+}
+.global nav [aria-current] {
+  background: #1b1c23;
+  color: white;
+}
+.global nav button {
+  border-radius: 26px;
+}
+.global .gside p {
+  color: #62646f;
+  padding: 8px 0 18px;
+  font-size: 15px;
+}
+@media (min-width: 801px) {
+  .global {
+    grid-template-columns: 180px 1fr;
+    gap: 0 4%;
+  }
+  .global nav {
+    margin-top: 22px;
+  }
+  .global main {
+    padding-top: 17px;
+  }
+  .global header {
+    padding: 22px 0 14px;
+  }
+  .global nav button {
+    padding: 13px 18px;
+  }
+}
+@media (min-width: 801px) and (max-width: 1100px) {
+  .global {
+    grid-template-columns: 140px 1fr;
+  }
+  .global .gcols {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 800px) {
+  .toolsNav {
+    display: none;
+  }
+  .global header {
+    padding: 12px 0;
+  }
+  .global header > button {
+    padding: 6px 12px;
+  }
+  .global main {
+    padding-top: 7px;
+  }
+  .global h1 {
+    margin-bottom: 12px;
+  }
+  .global main > .gline:first-child small {
+    font-size: 13px;
+  }
+  .global .gcols {
+    gap: 16px;
+  }
+  .horizon {
+    padding: 16px 18px 17px;
+    border-radius: 22px;
+    --heroSize: 54px;
+  }
+  .global .horizon .gactions {
+    gap: 6px;
+    margin-top: 38px;
+  }
+  .global .horizon .gactions button {
+    flex: 1;
+    padding: 5px 0;
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .global .horizon .gactions .primary {
+    flex: 1.12;
+  }
+  .horizon .score {
+    height: 83%;
+    top: 19%;
+    width: 118%;
+    left: -6%;
+    mask-image: linear-gradient(155deg, transparent 20%, #0001 42%, black 65%);
+  }
+  .sun {
+    width: 78px;
+    right: 10%;
+    top: 34%;
+  }
+  .summaryHead {
+    justify-content: space-between;
+    font-size: 15px;
+  }
+  .global .sumLink {
+    margin: 0 0 3px;
+  }
+  .sumLink svg {
+    width: 21px;
+  }
+  .subSum {
+    font-size: 13px;
+  }
+  .skyline > small {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .global .native,
+  .global .gside,
+  .worklist {
+    padding: 14px 15px 6px;
+    border-radius: 18px;
+  }
+  .global .native .gline > b,
+  .global .worklist h2 {
+    font-size: 18px;
+  }
+  .global .native .gline small {
+    font-size: 11px;
+  }
+  .global .native .gline {
+    margin-bottom: 13px;
+  }
+  .moneyKey {
+    font-size: 12px;
+    padding-bottom: 7px;
+  }
+  .global .nativeRow b {
+    font-size: 16px;
+  }
+  .global .nativeRow {
+    padding: 10px 0;
+  }
+  .global .nativeRow > span:first-child {
+    gap: 6px;
+  }
+  .global .nativeRow i {
+    width: 7px;
+    height: 7px;
+  }
+  .worklist {
+    margin-top: 14px;
+    padding-top: 6px;
+  }
+  .global .worklist .gline button {
+    font-size: 13px;
+  }
+  .global .clientMark {
+    width: 31px;
+    height: 31px;
+  }
+  .global .gjob:has(.clientMark) > span:first-child {
+    column-gap: 7px;
+  }
+  .global .gjob b {
+    font-size: 15px;
+  }
+  .global .gjob small {
+    font-size: 12px;
+  }
+  .global nav {
+    border-radius: 28px;
+    padding: 6px;
+  }
+  .global nav button {
+    border-radius: 22px;
+    font-size: 12px;
+  }
+  .global .gjob {
+    padding: 12px 0;
+  }
+  .global .gline {
+    gap: 6px;
+  }
+}
+@media (max-width: 345px) {
+  .global .horizon .gactions button {
+    flex-direction: column;
+  }
+  .moneyKey {
+    display: none;
+  }
+  .global .nativeRow small {
+    position: static;
+    clip-path: none;
+    width: auto;
+    height: auto;
+  }
+  .global .nativeRow > span {
+    display: flex;
+    grid-column: 1/-1;
+    justify-content: space-between;
+  }
+  .global .nativeRow > span:first-child {
+    justify-content: flex-start;
+  }
+}

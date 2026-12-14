@@ -1,0 +1,352 @@
+.global {
+  max-width: 1280px;
+  margin: auto;
+  padding: 0 4% 110px;
+}
+.global header,
+.global .gline,
+.global .gjob {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.global header {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--border);
+}
+.global header button span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.global nav {
+  display: flex;
+  gap: 6px;
+  position: sticky;
+  top: 8px;
+  z-index: 3;
+  max-width: max-content;
+  border-radius: 22px;
+  background: #fffdf6ee;
+  backdrop-filter: blur(16px);
+  box-shadow: var(--ring);
+  padding: 6px;
+  margin: 18px 0;
+}
+.global nav button {
+  border-radius: 16px;
+  padding: 10px 19px;
+}
+.global nav [aria-current] {
+  background: var(--g);
+  color: white;
+}
+.global main {
+  animation: appear 0.24s ease-out;
+}
+.global h1 {
+  font-size: clamp(32px, 4vw, 55px);
+  letter-spacing: -0.055em;
+  margin: 12px 0 20px;
+}
+.global h2 {
+  font-size: 23px;
+  margin: 20px 0;
+}
+.global small {
+  display: block;
+  color: #736771;
+}
+.global .gcols {
+  display: grid;
+  grid-template-columns: 1.85fr 1fr;
+  gap: 34px;
+}
+.global .native,
+.global .facts {
+  background: #321831;
+  color: white;
+  border-radius: 24px;
+  padding: 20px;
+}
+.global .native small {
+  color: #e8dfe8;
+}
+.global .nativeRow {
+  display: grid;
+  grid-template-columns: 0.6fr repeat(3, 1fr);
+  width: 100%;
+  padding: 16px 0;
+  gap: 8px;
+  border-top: 1px solid #ffffff25;
+  text-align: right;
+  font-size: clamp(17px, 1.9vw, 25px);
+  border-radius: 0;
+}
+.global .native .gline {
+  margin-bottom: 16px;
+}
+.global .nativeRow small {
+  font-weight: 500;
+  font-size: 13px;
+}
+.global .nativeRow > span:first-child {
+  text-align: left;
+  font-size: 15px;
+}
+.global .nativeRow span:nth-child(2) {
+  color: inherit;
+}
+.global .nativeRow span:last-child {
+  color: #ffbfa2;
+}
+.global .nativeRow:hover {
+  background: #ffffff12;
+  color: white;
+}
+.global section,
+.global .gside,
+.global .menuGrid {
+  background: #fffdf9;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 20px;
+  margin: 12px 0;
+}
+.global .gside {
+  margin: 0;
+  align-self: start;
+}
+.global .gside > button,
+.global .menuGrid > button {
+  width: 100%;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.global .gside h2:first-child {
+  margin-top: 0;
+}
+.global .gactions {
+  display: flex;
+  margin: 14px 0 8px;
+  gap: 6px;
+}
+.global .gactions button {
+  flex: 1;
+  background: white;
+  border-radius: 16px;
+  box-shadow: var(--ring);
+  min-height: 54px;
+}
+.global .gactions .primary {
+  background: var(--g);
+  color: white;
+  flex: 1.45;
+}
+.global .gjob {
+  width: 100%;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  padding: 16px 2px;
+}
+.global .gjob > span:nth-child(2) {
+  margin-left: auto;
+  text-align: right;
+  color: var(--g);
+}
+.global .gjob small {
+  font-weight: 500;
+}
+.global .check {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+}
+.global .check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--g);
+}
+.global .currencyGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.global label {
+  display: block;
+  margin: 10px 0;
+}
+.global input,
+.global textarea,
+.global select {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+  padding: 10px;
+  background: white;
+  border: 1px solid #c9c1c5;
+  font-size: 16px;
+}
+.global textarea {
+  min-height: 125px;
+}
+.global dialog {
+  max-width: min(550px, 100%);
+  margin: auto;
+}
+.global dialog h2 {
+  margin: 0;
+}
+.global .facts {
+  margin: 12px 0;
+}
+.global .facts .gline {
+  padding: 7px 0;
+}
+.global .gline b {
+  text-align: right;
+}
+.global blockquote {
+  margin: 12px 0;
+  background: #eef1ff;
+  padding: 14px;
+  border-radius: 12px;
+}
+.warn,
+.global [role="alert"] {
+  color: #923b21;
+}
+.global .outline {
+  margin: 5px 3px;
+  padding: 9px 14px;
+}
+.global .shadow {
+  border: 2px dashed #68336b;
+  border-radius: 20px;
+  padding: 18px;
+}
+.global.compact * {
+  box-shadow: none;
+  animation: none;
+}
+.global.compact section,
+.global.compact .gjob,
+.global.compact .nativeRow {
+  padding: 7px;
+}
+.global.compact nav {
+  backdrop-filter: none;
+}
+.global.compact svg:not(.brand svg) {
+  display: none;
+}
+@media (max-width: 800px) {
+  .global main {
+    padding-inline: 0;
+    min-width: 0;
+  }
+  .global .gcols {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .global .gcols > div {
+    min-width: 0;
+  }
+  .global .gjob > span:nth-child(2) {
+    flex-shrink: 0;
+    max-width: 52%;
+  }
+  .global .gactions button svg {
+    width: 18px;
+    height: 18px;
+  }
+  .global .gactions button {
+    flex-direction: column;
+  }
+  .global [role="status"] {
+    top: auto;
+    bottom: 98px;
+    right: 16px;
+    pointer-events: none;
+  }
+  .global nav {
+    position: fixed;
+    inset: auto 10px max(10px, env(safe-area-inset-bottom));
+    max-width: none;
+    overflow: auto;
+    margin: 0;
+    gap: 2px;
+  }
+  .global nav button {
+    flex: 1 0 auto;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 13px;
+    padding: 7px;
+  }
+  .global .gcols {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .global .native {
+    padding: 15px;
+  }
+  .global .nativeRow {
+    container-type: inline-size;
+    font-size: 16px;
+    gap: 4px;
+    padding: 13px 0;
+  }
+  .global .nativeRow small {
+    font-size: 12px;
+  }
+  .global .gactions button {
+    padding: 6px;
+    font-size: 15px;
+    gap: 4px;
+  }
+  .global .gactions .primary {
+    flex: 1.2;
+  }
+  .global .gline {
+    flex-wrap: wrap;
+  }
+  .global .gline h2 {
+    font-size: 21px;
+  }
+  .global header .brand {
+    font-size: 22px;
+  }
+  .global .brand svg {
+    width: 39px;
+  }
+  .global header {
+    padding: 8px 0;
+  }
+  .global header button {
+    max-width: 52%;
+  }
+  .global dialog {
+    width: 100%;
+    margin: auto auto 0;
+  }
+  .coverArt {
+    margin-top: 24px;
+  }
+  .global .gline > small {
+    font-size: 12px;
+  }
+  .global .nativeRow > span:first-child {
+    font-size: 13px;
+  }
+  @container (max-width: 16rem) {
+    .global .nativeRow > span {
+      grid-column: 1/-1;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+  }
+}

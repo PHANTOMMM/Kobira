@@ -1,0 +1,81 @@
+{
+  "synthetic": true,
+  "currency": "NGN",
+  "units": "whole naira",
+  "timeZone": "Africa/Lagos",
+  "today": "2026-12-14",
+  "initial": "Empty service business",
+  "steps": [
+    {
+      "say": "Sarah ordered a wedding dress for 150k. She paid 80k today. Delivery is next Friday. I spent 25k on fabric and 5k on transport for her dress.",
+      "confirmDate": "2026-12-18",
+      "beforeSave": "empty",
+      "operationId": "batch-1",
+      "afterConfirm": {
+        "orderValue": 150000,
+        "paid": 80000,
+        "due": 70000,
+        "recordedCosts": 30000,
+        "projectedContribution": 120000
+      },
+      "afterRetrySameId": {
+        "orderValue": 150000,
+        "paid": 80000,
+        "due": 70000,
+        "recordedCosts": 30000,
+        "projectedContribution": 120000
+      }
+    },
+    {
+      "reloadFirst": true,
+      "say": "Sarah paid another 30k.",
+      "operationId": "batch-2",
+      "afterConfirm": {
+        "orderValue": 150000,
+        "paid": 110000,
+        "due": 40000,
+        "recordedCosts": 30000,
+        "projectedContribution": 120000
+      }
+    },
+    {
+      "say": "The fabric for Sarah\u2019s dress was actually 35k, not 25k.",
+      "operationId": "batch-3",
+      "afterConfirm": {
+        "orderValue": 150000,
+        "paid": 110000,
+        "due": 40000,
+        "recordedCosts": 40000,
+        "projectedContribution": 110000
+      }
+    },
+    {
+      "say": "What if I give Sarah a 15k discount?",
+      "preview": {
+        "orderValue": 135000,
+        "paid": 110000,
+        "due": 25000,
+        "recordedCosts": 40000,
+        "projectedContribution": 95000
+      },
+      "afterClose": {
+        "orderValue": 150000,
+        "paid": 110000,
+        "due": 40000,
+        "recordedCosts": 40000,
+        "projectedContribution": 110000
+      },
+      "writes": 0
+    },
+    {
+      "say": "How much does Sarah owe?",
+      "answer": 40000,
+      "writes": 0
+    },
+    {
+      "say": "Sarah paid five.",
+      "expected": "ask for explicit amount and unit before posting",
+      "writes": 0
+    }
+  ]
+}
