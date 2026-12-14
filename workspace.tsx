@@ -1709,4 +1709,5 @@ function App({cloud=null}) {
   );
 }
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('/sw.js').catch(()=>{});
-createRoot(document.getElementById("root")).render(<App />);
+import {finishLogin} from './cloud/browser';
+finishLogin().finally(()=>createRoot(document.getElementById('root')).render(<App />));

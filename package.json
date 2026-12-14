@@ -3,6 +3,7 @@
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@sparticuz/chromium": "^131.0.1",
+    "@supabase/auth-js": "^2.120.0",
     "@tesseract.js-data/eng": "^1.0.0",
     "esbuild": "^0.28.2",
     "lucide-react": "^1.91.0",

@@ -1,6 +1,6 @@
 # Kobira PostgreSQL adapter
 
-The Supabase path is separate from the local SQLite harness. This stage deploys the server only. The existing website still targets same-origin /sync and needs the Supabase sign-in and transport integration before cloud use. Do not enable the backup prompt just because the function responds.
+The Supabase path is separate from the local SQLite harness. Run `node build.mjs --cloud` for the production origin and `node cloud/login-test.mjs` for sign-in UI checks. Only the publishable key is bundled. Local tests use same-origin /sync. Verify redirects and a real login before releasing the website. Do not enable the backup prompt just because the function responds.
 
 The checked-in SQL is the recorded migration. Do not reapply it to an initialized project. Only the server role can call the RPC. Edge verifies the user with Auth and binds the subject and session from the verified token. Revocation here denies Kobira sync, not provider-wide sign-out. Immutable full-book versions provide a current head, operation receipts and restore points. They do not protect against database loss and have no automatic pruning. The latest 50 are shown. Plan retention and independent backup before production.
 

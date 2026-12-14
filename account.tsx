@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
 import { backup, view, fmt, readBook, apply } from "./global.mjs";
 import { cache, drain } from "./outbox.mjs";
+import { hosted, cloudRequest, SignIn, endSession } from "./cloud/browser";
 export async function rpc(action, fields = {}) {
   if (location.protocol === "file:")
     throw Error("Cloud access is unavailable in this file.");
-  let response = await fetch("/sync", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    cache: "no-store",
-    body: JSON.stringify({ action, ...fields }),
-    signal: AbortSignal.timeout(20000),
-  });
+  let response = hosted
+    ? await cloudRequest({ action, ...fields })
+    : await fetch("/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({ action, ...fields }),
+        signal: AbortSignal.timeout(20000),
+      });
   if (!response.ok)
     throw Object.assign(
       Error(
@@ -29,12 +32,13 @@ export function Login({ prompt = false }) {
   const [dismissed, hide] = useState(false);
   let [enabled, U] = useState(false);
   useEffect(() => {
-    if (location.protocol !== "file:")
+    if (!hosted && location.protocol !== "file:")
       fetch("/availability", { cache: "no-store" })
         .then((x) => x.json())
         .then((x) => U(x.enabled === true))
         .catch(() => {});
   }, []);
+  if (hosted) return prompt ? null : <SignIn />;
   if (prompt && (!enabled || dismissed)) return null;
   if (prompt)
     return (
@@ -183,7 +187,7 @@ export function Account({ defaults, App }) {
     return (
       <div className="global">
         <section className="continuity">
-          {error || "Checking your session…"}
+          <p role="status">{error || "Checking your session…"}</p>
           <Login />
           <a href="#">Back</a>
         </section>
@@ -389,6 +393,7 @@ export function Account({ defaults, App }) {
                     return;
                   await rpc("revoke", { scope, device: x.device });
                   if (x.device === sessions.current) {
+                    if (hosted) await endSession();
                     location.replace("/");
                     location.reload();
                   } else D(await rpc("sessions", { scope }));
