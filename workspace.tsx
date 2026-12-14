@@ -20,6 +20,7 @@ import {
 } from "./global.mjs";
 import { understand } from "./language.mjs";
 import { Receipt } from "./receipt";
+import { CatchUp, Reminder } from "./follow";
 import { Invoice } from "./invoice";
 import {
   Activity,
@@ -75,8 +76,9 @@ const uid = () => crypto.randomUUID(),
     accepted: ["USD", "GBP", "NGN", "EUR"],
     voice: Intl.DateTimeFormat().resolvedOptions().locale || "en-US",
   });
-function App() {
-  let [s, S] = useState(null),
+import {Account,Login,rpc} from './account';import {enqueue,cache} from './outbox.mjs';
+function App({cloud=null}) {
+  let [offer,Offer]=useState(false),[s, S] = useState(null),
     [d, D] = useState(null),
     [choice, setChoice] = useState(null),
     [page, P] = useState("Today"),
@@ -153,6 +155,7 @@ function App() {
   }, []);
   useEffect(() => {
     let id = ++generation.current;
+    if(cloud){S(cloud.book);A(day(new Date(),cloud.book.zone));return}
     if (!["#Today", "#Service", "#my", "#new"].includes(route)) {
       document.getElementById(route.slice(1))?.scrollIntoView();
       return;
@@ -182,7 +185,7 @@ function App() {
       else if (saved && route === "#new")
         N("Existing business opened. Nothing was replaced.");
     })().catch((e) => E(e.message));
-  }, [route]);
+  }, [route,cloud?.book.rev]);
   useEffect(() => {
     if (d) {
       if (!dialog.current?.open) dialog.current?.showModal();
@@ -221,7 +224,8 @@ function App() {
       custom,
     };
   }
-  if (!["#Today", "#Service", "#new", "#my"].includes(route))
+  if(route==='#account'&&!cloud)return <Account defaults={defaults} App={App}/>;
+  if (!cloud&&!["#Today", "#Service", "#new", "#my"].includes(route))
     return <Landing />;
   if (!s || s.key !== key)
     return (
@@ -310,6 +314,10 @@ function App() {
               s.aliases?.[o.c]?.some((a) => a.toLowerCase() === who)) &&
             (kind !== "Payment" || o.due),
         );
+      if (x.hint)
+        list = list.filter((j) =>
+          j.description.toLowerCase().includes(x.hint.toLowerCase()),
+        );
       if (who && list.length === 1) {
         let o = list[0];
         if (
@@ -328,7 +336,8 @@ function App() {
     if (busy) return;
     B(true);
     try {
-      let fresh = await readBook(key, (cur) => {
+      if(cloud&&change)throw Error('Use account recovery.');
+      let fresh = cloud?await enqueue(cloud.scope,s,approved):await readBook(key, (cur) => {
         if (cur && cur.rev !== s.rev && !cur.ops?.includes(d.id))
           throw Error("Records changed. Reload and review again.");
         if (change) {
@@ -337,10 +346,11 @@ function App() {
         }
         return apply(cur || s, approved);
       });
+      if(cloud)cloud.changed(fresh);else if(personal&&!s.log.length&&fresh.log.length)Offer(true);
       if (generation.current && key === fresh.key) {
         S(fresh);
         close();
-        N("Saved");
+        N(cloud?"Saved on this device. Waiting to sync.":"Saved");
         P("Today");
         window.scrollTo(0, 0);
       }
@@ -398,6 +408,7 @@ function App() {
           {
             "Record payment": <Wallet />,
             "Add expense": <ReceiptText />,
+            "Catch up on missed records": <Files />,
             "Scan receipt": <ScanLine />,
             "Record a sale": <Store />,
             "What if everyone paid?": <Calculator />,
@@ -622,6 +633,7 @@ function App() {
             <h2>Quick actions</h2>
             {button("Record payment", () => open("Payment"))}
             {button("Add expense", () => open("Expense"))}
+            {button("Catch up on missed records", () => open("Catch"))}
             {button("Scan receipt", () => open("Scan"))}
             {stock && button("Record a sale", () => open("Sale"))}
             {button("What if everyone paid?", () => open("Everyone"))}
@@ -890,7 +902,7 @@ function App() {
               </button>
             </>
           ) : (
-            !s.rev && personal && backupInput
+            !cloud && !s.rev && personal && backupInput
           )}
           {d.copy && button("Restore " + d.copy.name, () => save(d.copy))}
         </>
@@ -1026,11 +1038,19 @@ function App() {
       return (
         <Receipt s={s} events={v.expenses} onDraft={begin} close={close} />
       );
+    if (k === "Catch") return <CatchUp {...{ s, d, close, save, busy }} />;
+    if (k === "Reminder")
+      return <Reminder {...{ s, o, close }} load={async()=>{if(!cloud)return readBook(key);if((await cache(cloud.scope)).queue.length)throw Error('Sync pending. Check the balance online first.');return (await rpc('pull',{scope:cloud.scope})).book}} />;
     if (k === "Source" && source)
       return (
         <>
           {row(source.label, f(source.amount, source.currency))}
           <p>
+            {source.sources?.map((t, i) => (
+              <small key={i}>
+                Reviewed source: {t.name} {t.ref} {t.note}
+              </small>
+            ))}
             {source.date} · {source.actor || "Legacy"} · {source.at}
           </p>
           <small>
@@ -1162,7 +1182,15 @@ function App() {
           {!opts.length && <p>No confirmed work yet.</p>}
         </>
       );
-    if (k === "Invoice") return <Invoice s={s} o={o} close={close} />;
+    if (k === "Invoice")
+      return (
+        <Invoice
+          prepare={() => open("Reminder", choose(o))}
+          s={s}
+          o={o}
+          close={close}
+        />
+      );
     function facts(a) {
       return (
         <div className="facts">
@@ -1208,6 +1236,8 @@ function App() {
                       s.accepted.find((c) => c !== o.currency) || o.currency,
                   }),
                 )}
+              {o.due > 0 &&
+                button("Prepare reminder", () => open("Reminder", choose(o)))}
               {button("Invoice", () => open("Invoice", choose(o)))}
               {o.due > 0 &&
                 button("Preview discount", () => open("Preview", choose(o)))}
@@ -1457,6 +1487,7 @@ function App() {
         {k === "Payment" && (
           <>
             {row(name(o.c) + " · " + o.description, f(o.due, o.currency))}
+            {field("Payment date", "date", "date")}
             {select("Apply to", "order", opts, pick)}
             {v.jobs
               .filter(
@@ -1622,6 +1653,13 @@ function App() {
             }).format(new Date(today + "T12:00:00Z"))}
           </small>
         </div>
+        {cloud?<button className="device" onClick={cloud.open}>Account · {cloud.status}</button>:personal && (
+          <small className="device">
+            On this device only · Clearing browser data removes records. Export
+            a backup.
+          </small>
+        )}
+        {offer&&personal&&!cloud&&<Login prompt/>}
         <div className={page === "Today" ? "gcols" : ""}>{content()}</div>
       </main>
       {note && <div role="status">{note}</div>}
@@ -1640,6 +1678,8 @@ function App() {
             <div className="gline">
               <h2>
                 {{
+                  Catch: "Catch up",
+                  Reminder: "Prepare reminder",
                   Type: "What happened?",
                   Order: "Review project",
                   Booking: "Appointment",
@@ -1668,4 +1708,5 @@ function App() {
     </div>
   );
 }
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('/sw.js').catch(()=>{});
 createRoot(document.getElementById("root")).render(<App />);

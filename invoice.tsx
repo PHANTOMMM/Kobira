@@ -2,7 +2,7 @@ import { useState } from "react";
 import { PDFDocument } from "pdf-lib";
 import { fmt } from "./global.mjs";
 import { day } from "./ledger.mjs";
-export function Invoice({ s, o, close }) {
+export function Invoice({ s, o, close, prepare }) {
   let [logo, L] = useState(""),
     [msg, M] = useState(""),
     f = (n) => fmt(n, o.currency, s.locale),
@@ -149,20 +149,7 @@ export function Invoice({ s, o, close }) {
           Share
         </button>
       )}
-      {o.due > 0 && (
-        <button
-          onClick={() =>
-            run(async () => {
-              await navigator.clipboard.writeText(
-                `Hello ${client}, the balance for ${o.description} is ${f(o.due)}. Reference: ${ref}.`,
-              );
-              M("Reminder copied, not sent.");
-            })
-          }
-        >
-          Copy reminder
-        </button>
-      )}
+      {o.due > 0 && <button onClick={prepare}>Prepare reminder</button>}
       <p role="alert">{msg}</p>
       <button onClick={close}>Done</button>
       <style>{`@media print{body *{visibility:hidden}.printInvoice,.printInvoice *{visibility:visible}.global dialog[open]{position:absolute;inset:0;max-height:none;overflow:visible;margin:0;width:100%;max-width:none;box-shadow:none}.printInvoice{position:absolute;inset:0}.global dialog::backdrop{background:white}}`}</style>

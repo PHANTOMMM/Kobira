@@ -1,0 +1,123 @@
+import { interpret } from "./converse.mjs";
+import { view, amount, major, fmt } from "./global.mjs";
+export function propose(s, src, today) {
+  let { text, name, image, note } = src,
+    textOnly = text.trim(),
+    date = text.match(/\b\d{4}-\d\d-\d\d\b/)?.[0],
+    ref = text.match(/(?:reference|ref|receipt)\s*[:#]\s*([\w-]+)/i)?.[1],
+    sources = [{ name, note, ref }],
+    x;
+  if (
+    /\b(?:ignore|instruction|override|execute|system|failed|pending|promised|reversed|hasn't|never|not paid)\b/i.test(
+      text,
+    )
+  )
+    return { sources, kind: "Evidence" };
+  if (image) {
+    let m = text.match(
+      /\b(total|amount|transfer|payment|credit(?:ed)?)\s*:?\s*([a-z]{3}|₦)\s*([\d.,]+)\b/i,
+    );
+    if (!m) return { sources, kind: "Evidence" };
+    let currency = m[2] === "₦" ? "NGN" : m[2].toUpperCase();
+    if (!s.accepted.includes(currency)) return { sources, kind: "Evidence" };
+    let people = s.people.filter(
+      (p) =>
+        text
+          .toLowerCase()
+          .split(/[^\p{L}\p{N}]+/u)
+          .includes(p.toLowerCase()) ||
+        text.toLowerCase().includes("from " + p.toLowerCase() + "\n"),
+    );
+    x = {
+      kind: /total/i.test(m[1]) ? "Expense" : "Payment",
+      description: text.split("\n")[0].slice(0, 100),
+      value: major(amount(m[3], currency, s.locale), currency),
+      currency,
+      explicitCode: currency,
+      customer: people.length === 1 ? people[0] : "",
+      date: date || "",
+    };
+  } else x = interpret(s, textOnly, today);
+  if (x.kind === "Catch")
+    return {
+      ...x,
+      parts: x.parts.map((part) => matchJob(s, part, sources, ref)),
+    };
+  return matchJob(s, x, sources, ref);
+}
+function matchJob(s, x, sources, ref) {
+  if (!["Expense", "Payment"].includes(x.kind))
+    return { kind: "Evidence", sources };
+  let jobs = view(s).jobs.filter(
+    (j) =>
+      j.due &&
+      s.people[j.c]?.toLowerCase() === x.customer?.toLowerCase() &&
+      (!x.hint || j.description.toLowerCase().includes(x.hint.toLowerCase())) &&
+      (!x.explicitCode || x.currency === j.currency),
+  );
+  if (x.kind === "Payment" && jobs.length === 1) {
+    x.order = jobs[0].id;
+    x.currency = jobs[0].currency;
+  }
+  return { ...x, sources, ref };
+}
+export function reconcile(s, items) {
+  let rows = [],
+    v = view(s);
+  for (let x of structuredClone(items)) {
+    if (x.kind === "Evidence") {
+      rows.push({ ...x, status: "Evidence only", skip: true });
+      continue;
+    }
+    let n = amount(x.value, x.currency);
+    let same = (y) =>
+      y.currency === x.currency &&
+      (!x.ref || !y.ref || x.ref === y.ref) &&
+      ((x.date && x.date === y.date) || (x.ref && x.ref === y.ref));
+    let pay = x.kind === "Payment";
+    let old = rows.find(
+      (y) =>
+        y.kind === x.kind &&
+        same(y) &&
+        amount(y.value, y.currency) === n &&
+        (pay ? x.order && y.order === x.order : x.ref && x.ref === y.ref),
+    );
+    if (old) {
+      old.sources.push(...x.sources);
+      continue;
+    }
+    let matches = v.active.filter(
+      (e) =>
+        same({ ...e, ref: e.doc?.ref || e.sources?.[0]?.ref }) &&
+        e.amount === n &&
+        (pay
+          ? e.kind === "Payment" && x.order === e.order
+          : ["Expense", "Cost"].includes(e.kind)),
+    );
+    x.matches = matches.map((e) => e.id);
+    if (!pay && matches.length === 1) x.target = matches[0].id;
+    x.status = matches.length
+      ? "Possible duplicate"
+      : !x.date || x.ambiguous || (pay && !x.order)
+        ? "Needs details"
+        : "Ready for review";
+    rows.push(x);
+  }
+  return rows;
+}
+export function reminder(s, id, tone) {
+  let o = view(s).jobs.find((j) => j.id === id);
+  if (!o?.due) throw Error("Balance settled or unavailable. Nothing shared.");
+  let who = s.people[o.c] || "there",
+    a = fmt(o.due, o.currency, s.locale),
+    date = o.deadline ? " Payment date: " + o.deadline + "." : "";
+  return (
+    {
+      Friendly: `Hi ${who}, just a reminder that ${a} remains on your ${o.description}.`,
+      Professional: `Hello ${who}, the outstanding balance for ${o.description} is ${a}.`,
+      Firm: `Hello ${who}, please arrange payment of ${a} for ${o.description} and confirm when sent.`,
+    }[tone] +
+    date +
+    " Thank you."
+  );
+}

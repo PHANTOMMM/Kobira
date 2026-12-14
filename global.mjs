@@ -433,6 +433,88 @@ export function apply(book, d) {
   );
   ok(!d.ambiguous || d.explicit, "Confirm the currency and amount.");
   checkDate(d.date);
+  if (d.kind === "Catch") {
+    ok(
+      Array.isArray(d.items) && d.items.length > 0 && d.items.length <= 30,
+      "Choose items to review.",
+    );
+    let next = book;
+    let seen = new Set();
+    for (let [i, x] of d.items.entries()) {
+      ok(
+        ["Payment", "Expense", "Attach"].includes(x.kind) &&
+          x.sources?.length &&
+          x.currency &&
+          x.date &&
+          !x.ambiguous,
+        "Complete every selected item.",
+      );
+      if (x.kind === "Payment")
+        ok(x.order && x.received === true, "Verify receipt independently.");
+      let sig = JSON.stringify([
+        x.kind,
+        x.order || x.target || x.description,
+        x.currency,
+        x.date,
+        amount(x.value, x.currency),
+      ]);
+      ok(!seen.has(sig), "Review duplicate items.");
+      seen.add(sig);
+      let found = view(next).active.filter(
+        (e) =>
+          e.currency === x.currency &&
+          e.amount === amount(x.value, x.currency) &&
+          e.date === x.date &&
+          (x.kind === "Payment"
+            ? e.kind === "Payment" && e.order === x.order
+            : ["Cost", "Expense"].includes(e.kind)),
+      );
+      if (x.kind === "Attach")
+        ok(
+          view(next).expenses.some(
+            (e) =>
+              e.id === x.target &&
+              e.currency === x.currency &&
+              e.amount === amount(x.value, x.currency),
+          ),
+          "Check the original cost.",
+        );
+      else
+        ok(
+          !found.length || x.separate === true,
+          "Check the possible duplicate first.",
+        );
+      const count = next.log.length;
+      const op = d.id + "/" + i;
+      ok(!next.ops.includes(op), "Duplicate source.");
+      next = apply(next, {
+        kind: x.kind,
+        order: x.kind === "Payment" ? x.order : undefined,
+        target: x.target,
+        description: x.description,
+        value: x.value,
+        date: x.date,
+        currency: x.currency,
+        key: book.key,
+        rev: next.rev,
+        id: op,
+        confirmed: true,
+        expires: d.expires,
+      });
+      for (let e of next.log.slice(count)) {
+        e.sources = x.sources.map(({ name, note, ref }) => ({
+          name,
+          note,
+          ref,
+        }));
+        e.batch = d.id;
+      }
+    }
+    next.rev = book.rev + 1;
+    next.ops.push(d.id);
+    view(next);
+    return next;
+  }
   let s = structuredClone(book),
     v = view(s),
     k = d.kind,

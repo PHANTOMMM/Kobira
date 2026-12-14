@@ -51,6 +51,45 @@ const words =
 export function interpret(s, text, today) {
   ok(text?.trim() && text.length <= 700, "Enter a short description.");
   let raw = text.trim().replace(/’/g, "'");
+  if (!raw.includes("?") && !/\b(?:what if|suppose|imagine)\b/i.test(raw)) {
+    ok(
+      !/\b(?:promis\w*|hasn't|haven't|hasnt|not yet|unpaid|no (?:don )?pay|didn't|won't|plans? to|going to|will|pending|failed|isn't|has not|hadn't|never)\b/i.test(
+        raw,
+      ) || /will pay for .* later/i.test(raw),
+      "No confirmed payment. Check the message.",
+    );
+    let pair = raw.split(/\s+and\s+(?=(?:i|we) spent\b)/i);
+    if (
+      pair.length === 2 &&
+      !/\b(?:ordered|approved|booked)\b/i.test(pair[0])
+    ) {
+      let parts = pair.map((x) => interpret(s, x, today));
+      ok(
+        parts[0].kind === "Payment" && parts[1].kind === "Expense",
+        "Review the actions separately.",
+      );
+      return { kind: "Catch", parts, text, date: today };
+    }
+    if (/ yesterday[.!]?$/i.test(raw)) {
+      let x = interpret(s, raw.replace(/ yesterday[.!]?$/i, ""), today);
+      ok(
+        ["Payment", "Expense"].includes(x.kind) && !x.dateHint,
+        "Confirm the date manually.",
+      );
+      return {
+        ...x,
+        date: new Date(Date.parse(today + "T00:00:00Z") - 86400000)
+          .toISOString()
+          .slice(0, 10),
+        dateHint: true,
+        text,
+      };
+    }
+    raw = raw.replace(
+      /^(?:got|collected|took in)\s+(?=.+ from )/i,
+      "Received ",
+    );
+  }
   let t = spokenAmounts(raw.replace(/(\d+\.\d+) thousand/gi, "$1k"))
       .replace(/[.!?]+$/, "")
       .replace(/\s+/g, " "),
@@ -344,7 +383,9 @@ export function interpret(s, text, today) {
   );
   if (
     pay &&
-    (kind === "Payment" || /off (?:her |his |their )?(?:debt|balance)/i.test(t))
+    (kind === "Payment" ||
+      (customer && /\bpaid [\d.,]+k? for /i.test(t)) ||
+      /off (?:her |his |their )?(?:debt|balance)/i.test(t))
   ) {
     let a = nums(),
       who =
@@ -364,7 +405,13 @@ export function interpret(s, text, today) {
       explicit.length || Number(a[0]) >= 100 || /\d+k/i.test(t),
       "Confirm the full amount and currency.",
     );
-    return { ...d, kind: "Payment", customer: customer || who, value: a[0] };
+    return {
+      ...d,
+      hint: t.match(/\bfor (?:the |her |his )?(.+)$/i)?.[1],
+      kind: "Payment",
+      customer: customer || who,
+      value: a[0],
+    };
   }
   throw Error(
     "Could not confidently match this. Edit the wording or use Manual.",

@@ -166,6 +166,7 @@ function Example() {
     </div>
   );
 }
+import {Login} from './account';
 export function Landing() {
   let [i, set] = useState(0);
   return (
@@ -198,14 +199,14 @@ export function Landing() {
             <a className="primary" href="#new">
               Start clean <ArrowRight />
             </a>
-            <a href="#features">Explore samples</a>
+            <a href="#Service">Try demo</a>
           </div>
         </section>
         <div className="vista">
           <Waves />
           <Example />
         </div>
-        <section id="features">
+        <div className="gate"><a href="#my">Continue as guest</a><Login/>{location.hash==="#expired"&&<p>Sign-in cancelled or expired. Request a new link.</p>}</div><section id="features">
           <h2>Try a sample business</h2>
           <a href="#Service">
             Client work <ArrowUpRight />
