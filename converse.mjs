@@ -48,10 +48,12 @@ const words =
     euros: "EUR",
     "₹": "INR",
   };
+export const retracted = t => /\b(?:reversed|reversal|refunded|wrong (?:chat|message)|just (?:kidding|joking)|cancel (?:that|it|am)|sent by mistake)\b/i.test(t);
 export function interpret(s, text, today) {
   ok(text?.trim() && text.length <= 700, "Enter a short description.");
   let raw = text.trim().replace(/’/g, "'");
   if (!raw.includes("?") && !/\b(?:what if|suppose|imagine)\b/i.test(raw)) {
+    ok(!retracted(raw), 'This may have been cancelled or reversed. Verify the payment first.');
     ok(
       !/\b(?:promis\w*|hasn't|haven't|hasnt|not yet|unpaid|no (?:don )?pay|didn't|won't|plans? to|going to|will|pending|failed|isn't|has not|hadn't|never)\b/i.test(
         raw,

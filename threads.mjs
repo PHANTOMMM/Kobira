@@ -1,4 +1,5 @@
 import { propose } from "./inbox.mjs";
+import { retracted } from "./converse.mjs";
 import { understand } from "./language.mjs";
 import { amount, major } from "./global.mjs";
 export const link = (channel, text) =>
@@ -95,6 +96,13 @@ export async function reconstruct(s, src, today) {
           d.padStart(2, "0"),
         ].join("-");
         if (new Date(date).toISOString().slice(0, 10) !== date) throw Error();
+      }
+      if (retracted(t)) {
+        if (previous && lastWho===who && !/\d/.test(t)) {
+          rows[rows.length-1]={kind:'Evidence',sources:[...previous.sources,...sources]};
+        } else rows.push({kind:'Evidence',sources});
+        previous=null;
+        continue;
       }
       if (!t || unsafe.test(t) || t.length > 700) throw Error();
       if (
