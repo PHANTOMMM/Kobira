@@ -1,0 +1,46 @@
+import { reply } from "./threads.mjs";
+
+export function orderOptions(jobs, name, money, dueOnly) {
+  return jobs.filter(j=>!dueOnly || j.due>0).map(j=>[j.id,
+    `${name(j.c)} · ${j.description} · ${j.date} · ${money(j.due,j.currency)} due`]);
+}
+export function correctPayment(d, jobs, name, aliases) {
+  const current = jobs.find(j => j.id === d.order);
+  const due = jobs.filter(j => j.due > 0);
+  const list = due.filter(j => current ? current.c === j.c :
+    !d.choices?.length || d.choices.includes(j.id));
+  const text = d.replyText || "";
+  const next = { ...d, confirmed: false, explicit: false, allocations: {},
+    replyText: "", text: d.text + " · " + text };
+  const [target, rejected] = text.trim().toLowerCase().replace(/[.!]$/, "")
+    .replace(/^(?:no|actually)[, ]+/, "")
+    .replace(/^(?:na|i meant|change (?:it )?to|for)\s+/, "")
+    .split(/[, ]+not\s+/);
+  const names = j => [name(j.c), ...(aliases?.[j.c] || [])].map(n => n.trim().toLowerCase());
+  const exact = due.filter(j => names(j).includes(target));
+  function select(rows) {
+    return { ...next, order: undefined, c: undefined, customer: undefined,
+      choices: rows.map(j => j.id), suggestion: true };
+  }
+  if (rejected && (!jobs.some(j => names(j).includes(rejected)) ||
+    exact.some(j => names(j).includes(rejected)))) return select(due);
+  if (exact.length > 1) return select(exact);
+  const partial = due.filter(j => names(j).some(n => n.includes(target)));
+  if (!exact.length && partial.length) return select(partial);
+  let result = {};
+  if (!exact.length) {
+    try {
+      result = reply(text, list.map(j => name(j.c) + " " + j.description));
+    } catch {
+      return select(due);
+    }
+  }
+  if (result.amount) {
+    const v = result.amount;
+    return { ...next, value: v.endsWith("k") ? String(Number(v.slice(0, -1)) * 1000) : v };
+  }
+  const job = exact[0] || list[result.index];
+  if (d.explicitCode && d.explicitCode !== job.currency) throw Error("Check the currency.");
+  return { ...next, order: job.id, customer: name(job.c), c: job.c, currency: job.currency,
+    choices: undefined, suggestion: false };
+}

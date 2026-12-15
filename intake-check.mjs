@@ -101,6 +101,8 @@ try {
   );
   if (process.env.VOICE) {
     await click("Edit sources");
+    const downloads=[];
+    p.on('request',req=>{if(req.url().includes('/tools/Xenova/')) downloads.push(req.url())});
     await p
       .locator("dialog input[type=file]")
       .setInputFiles({
@@ -108,6 +110,9 @@ try {
         mimeType: "audio/wav",
         buffer: fs.readFileSync(process.env.VOICE),
       });
+    await click('Wait for Wi-Fi');
+    assert.equal(downloads.length,0);
+    await click('Transcribe now');
     await p
       .locator("dialog article")
       .last()

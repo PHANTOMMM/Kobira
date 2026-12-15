@@ -103,6 +103,16 @@ export function reconcile(s, items) {
         : "Ready for review";
     rows.push(x);
   }
+  for (const x of rows) {
+    if (!x.ref || !['Expense','Payment'].includes(x.kind)) continue;
+    const same = y => x.currency===y.currency && amount(x.value,x.currency)===(y.amount??amount(y.value,y.currency)) && [y.ref,y.doc?.ref,...(y.sources||[]).map(t=>t.ref)].some(r=>r && r.toLowerCase()===x.ref.toLowerCase());
+    const candidates = x.kind==='Expense' ? rows.filter(y=>y.kind==='Payment' && same(y)) : [];
+    if (candidates.length || v.active.some(y=> (x.kind==='Expense'?y.kind==='Payment':['Cost','Expense'].includes(y.kind)) && same(y))) {
+      x.conflict=true;
+      x.status='Same reference and amount on money in and money out';
+      if(candidates.length===1) x.paymentRow=rows.indexOf(candidates[0]);
+    }
+  }
   return rows;
 }
 export function reminder(s, id, tone) {

@@ -66,6 +66,8 @@ try {
   await p.goto(origin + "/#account");
   await click("Preview guest import");
   await click("Approve import and retain original");
+  await p.getByText(/Verified 2 entries in your account/).waitFor();
+  await click("Open records");
   await p.getByText("USD 550", { exact: true }).waitFor();
   offline = true;
   await say("Nico sent USD 50");

@@ -440,6 +440,17 @@ export function apply(book, d) {
     );
     let next = book;
     let seen = new Set();
+    const refs = e => [e.ref,e.doc?.ref,...(e.sources||[]).map(t=>t.ref)].filter(Boolean).map(r=>r.toLowerCase());
+    for (const x of d.items) {
+      if (x.kind==='Attach' || x.separate===true) continue;
+      const ids=refs(x);
+      if(!ids.length) continue;
+      const opposite = y => x.currency===y.currency &&
+        (x.kind==='Payment' ? ['Expense','Cost'].includes(y.kind) : y.kind==='Payment') &&
+        refs(y).some(r=>ids.includes(r)) && amount(x.value,x.currency)===(y.amount??amount(y.value,y.currency));
+      ok(!view(book).active.some(opposite) && !(x.kind==='Expense' && d.items.some(opposite)),
+        'Same reference and amount. Keep one payment or confirm a separate entry.');
+    }
     for (let [i, x] of d.items.entries()) {
       ok(
         ["Payment", "Expense", "Attach"].includes(x.kind) &&

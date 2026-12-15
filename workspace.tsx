@@ -19,7 +19,8 @@ import {
   preview,
 } from "./global.mjs";
 import { understand } from "./language.mjs";
-import {normal,reply,similar} from './threads.mjs';
+import {correctPayment, orderOptions} from './correction.mjs';
+import {normal,similar} from './threads.mjs';
 import {collect,takeShare} from './share.mjs';
 import { Receipt } from "./receipt";
 import { CatchUp, Reminder } from "./follow";
@@ -840,7 +841,7 @@ function App({cloud=null}) {
           {d.wording && <p>On-device suggestion: {d.wording}</p>}
         </blockquote>
       );
-    const clarify=k==='Payment'&&d.text&&<div><label>Follow up<input value={d.replyText||''} maxLength={120} placeholder="The wedding dress, or make it 35k" onChange={e=>edit({replyText:e.target.value})}/></label>{button('Update draft',()=>{try{let list=v.jobs.filter(j=>j.due&&(!d.choices?.length||d.choices.includes(j.id))&&(!o||o.c===j.c));let r=reply(d.replyText||'',list.map(j=>name(j.c)+' '+j.description));let extra;if(r.amount){let v=r.amount;extra={value:v.endsWith('k')?String(Number(v.slice(0,-1))*1000):v,allocations:{}}}else{let j=list[r.index];if(d.explicitCode&&d.explicitCode!==j.currency)throw Error('Check the currency.');extra={...choose(j),allocations:{}}}edit({...extra,replyText:'',text:d.text+' · '+d.replyText})}catch(e){E(e.message)}})}</div>;
+    const clarify=k==='Payment'&&d.text&&<div><label>Follow up<input value={d.replyText||''} maxLength={120} placeholder="The wedding dress, or make it 35k" onChange={e=>edit({replyText:e.target.value})}/></label>{button('Update draft',()=>{try{edit(correctPayment(d,v.jobs,name,s.aliases))}catch(e){E(e.message)}})}</div>;
     const backupInput = (
       <label>
         Restore an exported backup into an empty business
@@ -1173,7 +1174,7 @@ function App({cloud=null}) {
           {base}
           <h3>Which order?</h3>
           {d.suggestion&&<p>Possible name match. Confirm the customer before applying a payment.</p>}{clarify}
-          {opts
+          {(k==="Payment"?orderOptions(v.jobs,name,f,true):opts)
             .filter(([id]) => !d.choices?.length || d.choices.includes(id))
             .map(([id, t]) => (
               <button

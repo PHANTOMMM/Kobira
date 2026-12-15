@@ -1,9 +1,9 @@
 import { createWorker } from "tesseract.js";
 import { useState, useRef, useEffect } from "react";
 import { readSource } from "./imports.mjs";
-import { link, reconstruct } from "./threads.mjs";
+import { reconstruct } from "./threads.mjs";
 import { view, apply, amount, fmt, readBook } from "./global.mjs";
-import { propose, reconcile, reminder } from "./inbox.mjs";
+import { propose, reconcile } from "./inbox.mjs";
 async function scan(file) {
   if (
     !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
@@ -54,109 +54,7 @@ async function scan(file) {
     if (url) URL.revokeObjectURL(url);
   }
 }
-export function Reminder({ s, o, load, close }) {
-  let [tone, T] = useState("Friendly"),
-    [book, B] = useState(s),
-    [text, X] = useState(() => reminder(s, o.id, tone)),
-    [msg, M] = useState(""),
-    [blocked, H] = useState(false);
-  async function send(copy) {
-    try {
-      let fresh = await load();
-      if (!fresh) throw Error("Cannot check this balance.");
-      let current = reminder(fresh, o.id, tone);
-      if (fresh.rev !== book.rev) {
-        X(current);
-        B(fresh);
-        M("Records changed. Review the refreshed message.");
-        return;
-      }
-      if (copy === "wa" || copy === "email") {
-        location.href = link(copy, text);
-        M("Review the draft in your app. Delivery not verified.");
-      } else if (copy) {
-        await navigator.clipboard.writeText(text);
-        M("Copied, not sent.");
-      } else {
-        await navigator.share({ text });
-        M("Sharing opened. Delivery not verified.");
-      }
-    } catch (e) {
-      if (e.name === "AbortError") return;
-      if (e.message.includes("settled")) {
-        H(true);
-        X("");
-      }
-      M(e.message);
-    }
-  }
-  return (
-    <section className="follow">
-      <small>
-        {o.description} ·{" "}
-        {fmt(
-          view(book).jobs.find((j) => j.id === o.id).due,
-          o.currency,
-          s.locale,
-        )}{" "}
-        {o.deadline && " · " + o.deadline}
-      </small>
-      {!blocked && (
-        <>
-          <label>
-            Tone
-            <select
-              value={tone}
-              onChange={(e) => {
-                T(e.target.value);
-                X(reminder(book, o.id, e.target.value));
-              }}
-            >
-              {["Friendly", "Professional", "Firm"].map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Review message
-            <textarea
-              rows={6}
-              value={text}
-              onChange={(e) => X(e.target.value)}
-            />
-          </label>
-          <p>
-            Only this message will be shared. Nothing is sent automatically.
-          </p>
-          <div className="gline">
-            <button disabled={!text.trim()} onClick={() => send("wa")}>
-              Send via WhatsApp
-            </button>
-            <button disabled={!text.trim()} onClick={() => send("email")}>
-              Send via Email
-            </button>
-            {navigator.clipboard && (
-              <button
-                disabled={!text.trim()}
-                className="primary"
-                onClick={() => send(true)}
-              >
-                Copy
-              </button>
-            )}
-            {navigator.share && (
-              <button disabled={!text.trim()} onClick={() => send(false)}>
-                Share
-              </button>
-            )}
-          </div>
-        </>
-      )}
-      <p role="alert">{msg}</p>
-      <button onClick={close}>Cancel</button>
-    </section>
-  );
-}
+export {Reminder} from './Reminder';
 export function CatchUp({ s, d, close, save, busy }) {
   let [text, X] = useState(""),
     [src, F] = useState([]),
@@ -203,11 +101,11 @@ export function CatchUp({ s, d, close, save, busy }) {
       document: !/\.(png|jpe?g|webp)$/i.test(file.name),
       id: crypto.randomUUID(),
       image: true,
-      state: "Reading…",
+      state: /\.(mp3|wav|m4a|ogg|opus|webm|aac|mp4)$/i.test(file.name) ? 'Voice note' : 'Reading…',
       file,
     }));
     F([...src, ...added]);
-    added.forEach(read);
+    added.filter(x=>x.state==='Reading…').forEach(read);
   }
   const [checking, setChecking] = useState(false),
     [page, setPage] = useState(0);
@@ -307,10 +205,16 @@ export function CatchUp({ s, d, close, save, busy }) {
               {x.document ? "Local import" : x.image ? "Local OCR" : "Pasted"} ·{" "}
               {x.state} {x.reason}
             </small>
+            {['Voice note','Waiting for Wi-Fi'].includes(x.state) && <>
+              <p>Transcription may download about 65 MB. Audio stays on this device. Keep this window open and resume manually when ready.</p>
+              <button onClick={()=>read(x)}>Transcribe now</button>
+              {x.state==='Voice note' && <button onClick={()=>update(x.id,{state:'Waiting for Wi-Fi'})}>Wait for Wi-Fi</button>}
+              <button onClick={()=>update(x.id,{state:'Ready',text:'',file:null})}>Enter manually</button>
+            </>}
             {x.state === "Failed" && (
               <button onClick={() => read(x)}>Retry</button>
             )}
-            {x.text && (
+            {x.state==='Ready' && (
               <label>
                 Check text
                 <textarea
@@ -384,6 +288,14 @@ export function CatchUp({ s, d, close, save, busy }) {
           <article className="reviewItem" key={i}>
             <strong>{x.status}</strong>
             <small>{x.sources.map((t) => t.name).join(" + ")}</small>
+            {x.conflict && !x.skip && <div>
+              <p>Reference {x.ref} appears on both a payment and a cost. Is it the same transaction?</p>
+              {x.paymentRow!=null && !rows[x.paymentRow].skip && rows[x.paymentRow].currency===x.currency && rows[x.paymentRow].value===x.value && <button onClick={()=>{
+                A(false);
+                R(rows.map((r,j)=> j===x.paymentRow ? {...r,received:false,sources:[...r.sources,...x.sources],status:'Both documents linked. Verify the payment.'} : j===i ? {...r,kind:'Evidence',skip:true,status:'Kept as proof, not a cost'} : r));
+              }}>Keep as proof of payment</button>}
+              <button onClick={()=>set({skip:true})}>Leave this entry out</button>
+            </div>}
             {x.kind === "Evidence" ? (
               <p>Not posted. Edit the source or enter it manually.</p>
             ) : (
@@ -522,7 +434,7 @@ export function CatchUp({ s, d, close, save, busy }) {
                           </div>
                         );
                       })}
-                    {(x.matches?.length > 0 ||
+                    {(x.conflict || x.matches?.length > 0 ||
                       warning?.includes("duplicate")) && (
                       <button
                         onClick={() =>

@@ -38,14 +38,14 @@ export function Login({ prompt = false }) {
         .then((x) => U(x.enabled === true))
         .catch(() => {});
   }, []);
-  if (hosted) return prompt ? null : <SignIn />;
-  if (prompt && (!enabled || dismissed)) return null;
+  if (hosted && !prompt) return <SignIn />;
+  if (prompt && (dismissed || (!hosted && !enabled))) return null;
   if (prompt)
     return (
       <section className="continuity">
         <p>
-          Keep your records if you change phones. Create a free account to back
-          them up.
+          Your guest records are only on this device. Sign in here, preview and
+          approve the import, then wait for verification before switching devices.
         </p>
         <Login />
         <button onClick={() => hide(true)}>Not now</button>
@@ -98,6 +98,7 @@ function Stats({ book }) {
 export function Account({ defaults, App }) {
   let [state, S] = useState(null),
     [error, E] = useState(""),
+    [verified, V] = useState(""),
     [manage, M] = useState(false),
     [guest, G] = useState(null),
     [preview, P] = useState(null),
@@ -206,9 +207,11 @@ export function Account({ defaults, App }) {
     });
     if (backup(result.book) !== backup(expected))
       throw Error("Import differs. Guest copy retained.");
-    await refresh(scope);
+    M(true);
+    const saved = await refresh(scope);
+    if (!saved.book || backup(saved.book)!==backup(expected)) throw Error('Could not verify the latest copy. Guest records retained.');
+    V(`Verified ${saved.book.log.length} entries in your account. Guest records retained on this device.`);
     G(null);
-    M(false);
   }
   let status =
     error ||
@@ -239,6 +242,7 @@ export function Account({ defaults, App }) {
       <section className="continuity">
         <h1>Account</h1>
         <p>{status}</p>
+        {verified && <p role="status">{verified}</p>}
         <p>
           Account reference {scope.slice(0, 10)}. Check the account before
           importing.
@@ -247,15 +251,6 @@ export function Account({ defaults, App }) {
           <Stats book={state.book} />
           {!pending && (
             <>
-              {!state.book && (
-                <button
-                  onClick={() =>
-                    attempt(() => importBook(defaults("v3:personal")))
-                  }
-                >
-                  Start empty and keep guest records separate
-                </button>
-              )}
               <button
                 onClick={() =>
                   attempt(async () =>
@@ -265,6 +260,15 @@ export function Account({ defaults, App }) {
               >
                 Preview guest import
               </button>
+              {!state.book && !guest && (
+                <button
+                  onClick={() =>
+                    attempt(() => importBook(defaults("v3:personal")))
+                  }
+                >
+                  Start empty and keep guest records separate
+                </button>
+              )}
               {guest === false && <p>No guest records found.</p>}
               {guest && (
                 <>

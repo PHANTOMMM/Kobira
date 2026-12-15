@@ -87,6 +87,16 @@ try {
   }
   await inp.setInputFiles(files);
   await p.locator(".inboxReady").nth(2).waitFor({ timeout: 100000 });
+  const docs = dialog.locator('article textarea');
+  const originals = await docs.evaluateAll(els=>els.map(e=>e.value));
+  await docs.nth(1).fill(`From Sarah\nTransfer NGN 20000\nRef: BANK-777\n${initial.log[0].date}`);
+  await docs.nth(2).fill(`From Sarah\nTotal NGN 20000\nRef: BANK-777\n${initial.log[0].date}`);
+  await click('Review items');
+  await click('Keep as proof of payment');
+  await dialog.getByText('Kept as proof, not a cost').waitFor();
+  assert.deepEqual(await snap(),initial);
+  await click('Edit sources');
+  for(const i of [1,2]) await docs.nth(i).fill(originals[i]);
   await click("Review items");
   await p.locator(".reviewItem").first().waitFor();
   assert.equal(await p.locator(".reviewItem").count(), 2);

@@ -44,6 +44,16 @@ console.log(
   "PASS yesterday, job reference, inbound variants, nonpayments, separate expense",
 );
 import { propose, reconcile, reminder } from "./inbox.mjs";
+const proofs = ['Transfer','Total'].map(label=>propose(s,{name:label,image:true,text:`From Sarah\n${label} NGN 20000\nRef: BANK-777\n${date}`},date));
+for(const pair of [proofs,[...proofs].reverse()]){
+  const checked=reconcile(s,pair);
+  assert.equal(checked.find(r=>r.kind==='Expense').conflict,true);
+  const pay=checked.find(r=>r.kind==='Payment');
+  assert.equal(pay.conflict,undefined);
+  pay.received=true;
+  assert.throws(()=>apply(s,{...d,id:'cross',rev:s.rev,kind:'Catch',items:checked}),/same reference/i);
+}
+assert(!reconcile(s,[proofs[0],{...proofs[1],ref:'OTHER'}]).some(r=>r.conflict));
 let items = [
   "Sarah sent NGN 30000",
   "From Sarah\nTransfer NGN 30000\n2026-12-14",

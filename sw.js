@@ -1,4 +1,4 @@
-const shell = "kobira-shell-inbox-2",
+const shell = "kobira-shell-inbox-3",
   incoming = new Map();
 self.addEventListener("message", (e) => {
   let id = e.data?.take;
