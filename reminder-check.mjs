@@ -1,14 +1,21 @@
 import { fmt, view } from "./global.mjs";
 import { reminder } from "./inbox.mjs";
 
-export function checkReminder({ book, fresh, id, text, phone, tone, channel }, approve) {
+export function checkReminder({ book, fresh, id, text, phone, tone, channel }, approve, refresh) {
   if (!fresh) throw Error("Cannot check this balance.");
   if (fresh.key !== book.key) throw Error("Records changed. Reopen the order.");
   const current = reminder(fresh, id, tone);
-  if (fresh.rev !== book.rev || current !== reminder(book, id, tone))
-    throw Error("Records changed. Reopen the order and review the new balance.");
   const job = view(fresh).jobs.find(j => j.id === id);
   const name = fresh.people[job.c];
+  const previous = view(book).jobs.find(j => j.id === id);
+  if (!previous || previous.c !== job.c || book.people[previous.c] !== name)
+    throw Error("Records changed. Recipient changed. Reopen the order and verify the contact.");
+  if (fresh.rev !== book.rev && refresh) {
+    refresh(current);
+    return null;
+  }
+  if (fresh.rev !== book.rev || current !== reminder(book, id, tone))
+    throw Error("Records changed. Reopen the order and review the new balance.");
   const balance = fmt(job.due, job.currency, fresh.locale);
   // An extra amount can contradict the balance even if the original is intact.
   if (text !== current && !approve(`Current balance for ${name}: ${balance}\nConfirm the edited message states the correct amount.\n\n${text}`)) return null;

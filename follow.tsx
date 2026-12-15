@@ -96,14 +96,18 @@ export function CatchUp({ s, d, close, save, busy }) {
     M("");
     if (files.length + src.filter((x) => x.image).length > 5)
       return M("Choose up to five files.");
-    let added = files.map((file) => ({
-      name: file.name.slice(-95),
-      document: !/\.(png|jpe?g|webp)$/i.test(file.name),
-      id: crypto.randomUUID(),
-      image: true,
-      state: /\.(mp3|wav|m4a|ogg|opus|webm|aac|mp4)$/i.test(file.name) ? 'Voice note' : 'Reading…',
-      file,
-    }));
+    let added = files.map((file) => {
+      const audio = /\.(mp3|wav|m4a|ogg|opus|webm|aac|mp4)$/i.test(file.name);
+      return {
+        name: file.name.slice(-95),
+        document: !/\.(png|jpe?g|webp)$/i.test(file.name),
+        id: crypto.randomUUID(),
+        image: true,
+        audio,
+        state: audio ? 'Voice note' : 'Reading…',
+        file,
+      };
+    });
     F([...src, ...added]);
     added.filter(x=>x.state==='Reading…').forEach(read);
   }
@@ -205,13 +209,13 @@ export function CatchUp({ s, d, close, save, busy }) {
               {x.document ? "Local import" : x.image ? "Local OCR" : "Pasted"} ·{" "}
               {x.state} {x.reason}
             </small>
-            {['Voice note','Waiting for Wi-Fi'].includes(x.state) && <>
+            {x.audio && ['Voice note','Waiting for Wi-Fi','Failed'].includes(x.state) && <>
               <p>Transcription may download about 65 MB. Audio stays on this device. Keep this window open and resume manually when ready.</p>
-              <button onClick={()=>read(x)}>Transcribe now</button>
+              <button onClick={()=>read(x)}>{x.state === 'Failed' ? 'Retry' : 'Transcribe now'}</button>
               {x.state==='Voice note' && <button onClick={()=>update(x.id,{state:'Waiting for Wi-Fi'})}>Wait for Wi-Fi</button>}
-              <button onClick={()=>update(x.id,{state:'Ready',text:'',file:null})}>Enter manually</button>
+              <button onClick={()=>update(x.id,{state:'Ready',text:'',file:null,reason:''})}>Enter manually</button>
             </>}
-            {x.state === "Failed" && (
+            {!x.audio && x.state === "Failed" && (
               <button onClick={() => read(x)}>Retry</button>
             )}
             {x.state==='Ready' && (

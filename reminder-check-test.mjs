@@ -42,6 +42,16 @@ test("no channel can share a stale, unavailable or settled balance", () => {
     assert.throws(() => check({ ...book, key: "other" }), /Records changed/);
   }
 });
+test("a balance refresh cannot reuse Sarah's WhatsApp number for a corrected customer", () => {
+  const correct = customer => apply(book, { ...order, kind: "Correct", id: "fix", rev: book.rev,
+    target: view(book).active[0].id, reason: "Order correction", customer, value: "90000" });
+  const request = { ...draft, text: text.replace("70,000", "75,000") };
+  let refreshed;
+  assert.equal(checks.checkReminder({ ...request, fresh: correct("Sarah") }, assert.fail,
+    message => { refreshed = message; }), null);
+  assert.match(refreshed, /Sarah.*NGN 90,000/);
+  assert.throws(() => checks.checkReminder({ ...request, fresh: correct("Alice") }, assert.fail, assert.fail), /recipient changed/i);
+});
 test("edited amounts need separate approval on every channel, even if the original amount remains", () => {
   for (const channel of ["wa", "email", "copy", "share"]) {
     for (const edited of [text.replace("70,000", "700,000"), text + " Pay $600 instead.", "Please pay tomorrow."]) {

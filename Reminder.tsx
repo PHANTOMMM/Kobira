@@ -13,15 +13,15 @@ export function Reminder({ s, o, load, close }) {
   async function send(copy) {
     try {
       let fresh = await load();
-      if (!fresh) throw Error("Cannot check this balance.");
-      let current = reminder(fresh, o.id, tone);
-      if (fresh.rev !== book.rev) {
-        X(current);
-        B(fresh);
-        M("Records changed. Review the refreshed message.");
-        return;
-      }
-      const checked=checkReminder({book, fresh, id:o.id, text, phone, tone, channel:copy},m=>window.confirm(m));
+      const checked = checkReminder(
+        { book, fresh, id: o.id, text, phone, tone, channel: copy },
+        (m: string) => window.confirm(m),
+        (current: string) => {
+          X(current);
+          B(fresh);
+          M("Records changed. Review the refreshed message.");
+        },
+      );
       if(checked===null) return;
       if (copy === "wa" || copy === "email") {
         location.href = copy==="wa"?checked:link(copy, text);

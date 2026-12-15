@@ -93,6 +93,35 @@ try {
   assert(
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );
+  await click("Edit sources");
+  const voiceRequests = [];
+  p.on("request", req => {
+    if (/\/tools\/(transformers|Xenova\/)/.test(req.url())) voiceRequests.push(req.url());
+  });
+  await p.locator("dialog input[type=file]").setInputFiles({
+    name: "broken.wav", mimeType: "audio/wav", buffer: Buffer.from("RIFFbroken"),
+  });
+  const note = p.locator("dialog article").filter({ hasText: "broken.wav" });
+  await note.getByText("Wait for Wi-Fi").click();
+  await note.getByText(/Waiting for Wi-Fi/).waitFor();
+  assert.equal(voiceRequests.length, 0);
+  await note.getByLabel("Note").fill("Customer order");
+  await note.getByText("Transcribe now").click();
+  await note.getByText(/Failed/).waitFor();
+  await note.getByText("Retry", { exact: true }).click();
+  await note.getByText(/Failed/).waitFor();
+  assert.ok(await note.getByText("Enter manually").isVisible(), "Missing manual fallback after retry");
+  assert.match(await note.innerText(), /65 MB/);
+  await note.getByText("Enter manually").click();
+  const review = p.getByText("Review items", { exact: true });
+  assert.ok(await review.isDisabled());
+  await note.getByLabel("Check text").fill("Sarah paid 30k");
+  assert.ok(await review.isEnabled());
+  assert.equal(await note.getByLabel("Note").inputValue(), "Customer order");
+  assert.doesNotMatch(await note.innerText(), /Failed|decode audio/i);
+  assert.equal(voiceRequests.length, 0);
+  await note.getByText("Remove file").click();
+  console.log("PASS voice deferral, decode failure, retry and manual recovery");
   console.log(
     "Voice runtime:",
     await p.evaluate(
@@ -100,7 +129,6 @@ try {
     ),
   );
   if (process.env.VOICE) {
-    await click("Edit sources");
     const downloads=[];
     p.on('request',req=>{if(req.url().includes('/tools/Xenova/')) downloads.push(req.url())});
     await p

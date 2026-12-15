@@ -54,6 +54,26 @@ for(const pair of [proofs,[...proofs].reverse()]){
   assert.throws(()=>apply(s,{...d,id:'cross',rev:s.rev,kind:'Catch',items:checked}),/same reference/i);
 }
 assert(!reconcile(s,[proofs[0],{...proofs[1],ref:'OTHER'}]).some(r=>r.conflict));
+// Same transfer, now dated by the bank instead of the customer's message.
+const first = { ...d, id: 'linked', rev: s.rev, kind: 'Catch', items: [
+  { ...proofs[0], received: true, sources: proofs.flatMap(x => x.sources) },
+] };
+const linked = apply(s, first);
+assert.equal(apply(linked, first), linked);
+const again = reconcile(linked, [{ ...proofs[0], date: '2026-12-13' }]);
+assert.equal(again[0].matches.length, 1);
+again[0].received = true;
+const repeat = { ...first, id: 'reimport', rev: linked.rev, items: again };
+assert.throws(() => apply(linked, repeat), /duplicate/i);
+assert.equal(view(linked).jobs[0].due, 5000000);
+const chat = propose(s, { name: 'chat', text: 'Sarah sent NGN 20000' }, date);
+const merged = reconcile(s, [chat, proofs[0]]);
+assert.equal(merged.length, 1);
+merged[0].received = true;
+const saved = apply(s, { ...first, items: merged });
+assert.deepEqual(reconcile(saved, again)[0].matches, [saved.log.at(-1).id]);
+assert.throws(() => apply(saved, repeat), /duplicate/i);
+console.log('PASS repeat import across dates, including references on secondary evidence');
 let items = [
   "Sarah sent NGN 30000",
   "From Sarah\nTransfer NGN 30000\n2026-12-14",

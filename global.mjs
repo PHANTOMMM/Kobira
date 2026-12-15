@@ -421,6 +421,12 @@ export function view(s, date = day(new Date(), s.zone)) {
     stock: stock.map((n) => n / 1000),
   };
 }
+export function sharesReference(x, y) {
+  const refs = e => [e.ref, e.doc?.ref, ...(e.sources || []).map(t => t.ref)]
+    .filter(Boolean).map(r => r.toLowerCase());
+  const ids = refs(x);
+  return ids.length > 0 && refs(y).some(r => ids.includes(r));
+}
 export function apply(book, d) {
   ok(
     d.key === book.key && d.id && d.confirmed,
@@ -440,14 +446,11 @@ export function apply(book, d) {
     );
     let next = book;
     let seen = new Set();
-    const refs = e => [e.ref,e.doc?.ref,...(e.sources||[]).map(t=>t.ref)].filter(Boolean).map(r=>r.toLowerCase());
     for (const x of d.items) {
       if (x.kind==='Attach' || x.separate===true) continue;
-      const ids=refs(x);
-      if(!ids.length) continue;
       const opposite = y => x.currency===y.currency &&
         (x.kind==='Payment' ? ['Expense','Cost'].includes(y.kind) : y.kind==='Payment') &&
-        refs(y).some(r=>ids.includes(r)) && amount(x.value,x.currency)===(y.amount??amount(y.value,y.currency));
+        sharesReference(x, y) && amount(x.value,x.currency)===(y.amount??amount(y.value,y.currency));
       ok(!view(book).active.some(opposite) && !(x.kind==='Expense' && d.items.some(opposite)),
         'Same reference and amount. Keep one payment or confirm a separate entry.');
     }
@@ -475,7 +478,7 @@ export function apply(book, d) {
         (e) =>
           e.currency === x.currency &&
           e.amount === amount(x.value, x.currency) &&
-          e.date === x.date &&
+          (e.date === x.date || sharesReference(x, e)) &&
           (x.kind === "Payment"
             ? e.kind === "Payment" && e.order === x.order
             : ["Cost", "Expense"].includes(e.kind)),

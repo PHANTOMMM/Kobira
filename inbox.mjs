@@ -1,5 +1,5 @@
 import { interpret } from "./converse.mjs";
-import { view, amount, major, fmt } from "./global.mjs";
+import { view, amount, major, fmt, sharesReference } from "./global.mjs";
 export function propose(s, src, today) {
   let { text, name, image, note } = src,
     textOnly = text.trim(),
@@ -88,8 +88,10 @@ export function reconcile(s, items) {
     }
     let matches = v.active.filter(
       (e) =>
-        same({ ...e, ref: e.doc?.ref || e.sources?.[0]?.ref }) &&
+        e.currency === x.currency &&
         e.amount === n &&
+        (sharesReference(x, e) ||
+          same({ ...e, ref: e.doc?.ref || e.sources?.[0]?.ref })) &&
         (pay
           ? e.kind === "Payment" && x.order === e.order
           : ["Expense", "Cost"].includes(e.kind)),

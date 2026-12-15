@@ -64,6 +64,23 @@ test("amount and service corrections still work after an explicit order choice",
   assert.equal(amount.confirmed, false);
   assert.deepEqual(amount.allocations, {});
 });
+test("Pidgin no be can reject a customer before or after a clear replacement", () => {
+  for (const text of ["No be Adanna, na Ada", "Na Ada, no be Adanna", "No be Adanna na Ada"]) {
+    const next = update(text);
+    assert.equal(next.order, "new", text);
+    assert.equal(next.confirmed, false);
+  }
+  for (const text of ["No be Ada", "No be Ada, na Ada", "Na Ada, no be Adanna, not Ada", "Ada no pay"]) {
+    assert.equal(update(text).order, undefined, text);
+  }
+});
+test("a later rejection of the proposed customer cannot be dropped", () => {
+  const pending = update("Na Ada, not Adanna, not Ada");
+  assert.equal(pending.order, undefined);
+  assert.equal(pending.customer, undefined);
+  assert.equal(pending.confirmed, false);
+  assert.deepEqual(pending.allocations, {});
+});
 test("negated payment or conflicting names cannot become a positive match", () => {
   for (const text of ["Ada not paid", "No, na Ada, not Ada", "Ada not Adanna or Ada Rose"]) {
     assert.equal(update(text).order, undefined, text);

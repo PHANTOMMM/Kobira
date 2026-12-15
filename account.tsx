@@ -197,6 +197,13 @@ export function Account({ defaults, App }) {
   async function importBook(book) {
     let data = backup(book),
       id = "import:" + JSON.parse(data).checksum;
+    if (guest) {
+      const current = await readBook("v3:personal");
+      if (!current || backup(current) !== data) {
+        G(null);
+        throw Error("Guest records changed. Preview the latest copy before approving.");
+      }
+    }
     const expected = state.book ? combine(state.book, book) : book;
     let result = await rpc(state.book ? "merge" : "import", {
       data,
@@ -253,9 +260,10 @@ export function Account({ defaults, App }) {
             <>
               <button
                 onClick={() =>
-                  attempt(async () =>
-                    G((await readBook("v3:personal")) || false),
-                  )
+                  attempt(async () => {
+                    V("");
+                    G((await readBook("v3:personal")) || false);
+                  })
                 }
               >
                 Preview guest import
