@@ -19,6 +19,8 @@ import {
   preview,
 } from "./global.mjs";
 import { understand } from "./language.mjs";
+import {normal,reply,similar} from './threads.mjs';
+import {collect,takeShare} from './share.mjs';
 import { Receipt } from "./receipt";
 import { CatchUp, Reminder } from "./follow";
 import { Invoice } from "./invoice";
@@ -224,6 +226,7 @@ function App({cloud=null}) {
       custom,
     };
   }
+  useEffect(()=>{if(!cloud&&personal&&s?.key===key&&!d&&route==='#my'&&s.name){let incoming=takeShare();if(incoming)open('Catch',{incoming})}},[d,s,route]);
   if(route==='#account'&&!cloud)return <Account defaults={defaults} App={App}/>;
   if (!cloud&&!["#Today", "#Service", "#new", "#my"].includes(route))
     return <Landing />;
@@ -328,7 +331,7 @@ function App({cloud=null}) {
         )
           throw Error("Use Settle in another currency on the order.");
         Object.assign(x, choose(o));
-      } else x.choices = list.map((o) => o.id);
+      } else {if(!list.length&&who&&kind==='Payment'){list=v.jobs.filter(j=>j.due&&[name(j.c),...(s.aliases?.[j.c]||[])].some(n=>similar(who,n)));if(list.length)x.suggestion=true}x.choices = list.map((o) => o.id);}
     }
     open(kind, x);
   }
@@ -837,6 +840,7 @@ function App({cloud=null}) {
           {d.wording && <p>On-device suggestion: {d.wording}</p>}
         </blockquote>
       );
+    const clarify=k==='Payment'&&d.text&&<div><label>Follow up<input value={d.replyText||''} maxLength={120} placeholder="The wedding dress, or make it 35k" onChange={e=>edit({replyText:e.target.value})}/></label>{button('Update draft',()=>{try{let list=v.jobs.filter(j=>j.due&&(!d.choices?.length||d.choices.includes(j.id))&&(!o||o.c===j.c));let r=reply(d.replyText||'',list.map(j=>name(j.c)+' '+j.description));let extra;if(r.amount){let v=r.amount;extra={value:v.endsWith('k')?String(Number(v.slice(0,-1))*1000):v,allocations:{}}}else{let j=list[r.index];if(d.explicitCode&&d.explicitCode!==j.currency)throw Error('Check the currency.');extra={...choose(j),allocations:{}}}edit({...extra,replyText:'',text:d.text+' · '+d.replyText})}catch(e){E(e.message)}})}</div>;
     const backupInput = (
       <label>
         Restore an exported backup into an empty business
@@ -998,7 +1002,7 @@ function App({cloud=null}) {
               let timer = setTimeout(() => req.abort(), 12000);
               E("Checking…");
               try {
-                let x = await understand(s, d.text || "", today, req.signal);
+                let x = await understand(s, normal(d.text || ""), today, req.signal);
                 if (req.signal.aborted || pending.current !== req) return;
                 if (x.question && !["Sale", "Payment"].includes(x.kind))
                   throw Error(x.question);
@@ -1168,6 +1172,7 @@ function App({cloud=null}) {
         <>
           {base}
           <h3>Which order?</h3>
+          {d.suggestion&&<p>Possible name match. Confirm the customer before applying a payment.</p>}{clarify}
           {opts
             .filter(([id]) => !d.choices?.length || d.choices.includes(id))
             .map(([id, t]) => (
@@ -1488,6 +1493,7 @@ function App({cloud=null}) {
           <>
             {row(name(o.c) + " · " + o.description, f(o.due, o.currency))}
             {field("Payment date", "date", "date")}
+            {clarify}
             {select("Apply to", "order", opts, pick)}
             {v.jobs
               .filter(
@@ -1710,4 +1716,4 @@ function App({cloud=null}) {
 }
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('/sw.js').catch(()=>{});
 import {finishLogin} from './cloud/browser';
-finishLogin().finally(()=>createRoot(document.getElementById('root')).render(<App />));
+collect().then(()=>finishLogin()).finally(()=>createRoot(document.getElementById('root')).render(<App />));

@@ -1,5 +1,7 @@
 import { createWorker } from "tesseract.js";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
+import { readSource } from "./imports.mjs";
+import { link, reconstruct } from "./threads.mjs";
 import { view, apply, amount, fmt, readBook } from "./global.mjs";
 import { propose, reconcile, reminder } from "./inbox.mjs";
 async function scan(file) {
@@ -69,7 +71,10 @@ export function Reminder({ s, o, load, close }) {
         M("Records changed. Review the refreshed message.");
         return;
       }
-      if (copy) {
+      if (copy === "wa" || copy === "email") {
+        location.href = link(copy, text);
+        M("Review the draft in your app. Delivery not verified.");
+      } else if (copy) {
         await navigator.clipboard.writeText(text);
         M("Copied, not sent.");
       } else {
@@ -124,6 +129,12 @@ export function Reminder({ s, o, load, close }) {
             Only this message will be shared. Nothing is sent automatically.
           </p>
           <div className="gline">
+            <button disabled={!text.trim()} onClick={() => send("wa")}>
+              Send via WhatsApp
+            </button>
+            <button disabled={!text.trim()} onClick={() => send("email")}>
+              Send via Email
+            </button>
             {navigator.clipboard && (
               <button
                 disabled={!text.trim()}
@@ -172,7 +183,12 @@ export function CatchUp({ s, d, close, save, busy }) {
     update(x.id, { state: "Reading…" });
     chain.current = chain.current.then(async () => {
       try {
-        update(x.id, { text: await scan(x.file), state: "Ready", file: null });
+        update(x.id, {
+          text: await readSource(x.file, scan),
+          state: "Ready",
+          file: null,
+          reason: "",
+        });
       } catch (e) {
         update(x.id, { state: "Failed", reason: e.message });
       }
@@ -181,9 +197,10 @@ export function CatchUp({ s, d, close, save, busy }) {
   function upload(files) {
     M("");
     if (files.length + src.filter((x) => x.image).length > 5)
-      return M("Choose up to five images.");
+      return M("Choose up to five files.");
     let added = files.map((file) => ({
-      name: file.name,
+      name: file.name.slice(-95),
+      document: !/\.(png|jpe?g|webp)$/i.test(file.name),
       id: crypto.randomUUID(),
       image: true,
       state: "Reading…",
@@ -192,20 +209,42 @@ export function CatchUp({ s, d, close, save, busy }) {
     F([...src, ...added]);
     added.forEach(read);
   }
-  function review() {
-    let items = src.flatMap((x) => {
-      try {
-        let a = propose(s, x, d.date);
-        return a.kind === "Catch" ? a.parts : [a];
-      } catch {
-        return [
-          { kind: "Evidence", sources: [{ name: x.name, note: x.note }] },
-        ];
+  const [checking, setChecking] = useState(false),
+    [page, setPage] = useState(0);
+  async function review() {
+    setChecking(true);
+    M("Checking sources…");
+    try {
+      let items = [];
+      for (let x of src) {
+        if (/\.pdf$/i.test(x.name) && x.document) {
+          for (let text of x.text.split("\f")) {
+            const page = { ...x, text, image: true };
+            let doc = propose(s, page, d.date);
+            items.push(
+              ...(doc.kind === "Evidence"
+                ? await reconstruct(s, page, d.date)
+                : [doc]),
+            );
+          }
+        } else items.push(...(await reconstruct(s, x, d.date)));
       }
-    });
-    R(reconcile(s, items));
-    M("");
+      let results = reconcile(s, items);
+      setPage(0);
+      R(results);
+      M("");
+    } catch (e) {
+      M(e.message);
+    } finally {
+      setChecking(false);
+    }
   }
+  useEffect(() => {
+    if (d.incoming) {
+      upload(d.incoming.files);
+      X(d.incoming.text || "");
+    }
+  }, []);
   function edit(i, fields) {
     A(false);
     R(rows.map((x, j) => (i === j ? { ...x, ...fields } : x)));
@@ -214,8 +253,11 @@ export function CatchUp({ s, d, close, save, busy }) {
     return (
       <section className="follow">
         <p>
-          Paste one update at a time or add up to five images. Files are read on
-          this device. Only reviewed source names, notes and references are
+          Paste a conversation or add up to five files. Use WhatsApp TXT or ZIP,
+          PDF, DOCX, CSV, photos or voice notes. Dates use day/month/year. Check
+          amounts and dates before approval. Voice notes download an English
+          model from Kobira on first use (about 65 MB). Files are read
+          on this device. Only reviewed source names, notes and references are
           saved.
         </p>
         <label>
@@ -223,7 +265,7 @@ export function CatchUp({ s, d, close, save, busy }) {
           <textarea
             rows={3}
             value={text}
-            maxLength={700}
+            maxLength={100000}
             onChange={(e) => X(e.target.value)}
           />
         </label>
@@ -246,11 +288,11 @@ export function CatchUp({ s, d, close, save, busy }) {
             Add message
           </button>
           <label className="upload">
-            Add images
+            Add images, chats, documents or audio
             <input
               type="file"
               multiple
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/jpeg,image/png,image/webp,.txt,.md,.csv,.pdf,.docx,.zip,.mp3,.ogg,.opus,.m4a,.mp4,.wav,.aac,.webm"
               onChange={(e) => {
                 upload([...e.target.files]);
                 e.target.value = "";
@@ -262,7 +304,8 @@ export function CatchUp({ s, d, close, save, busy }) {
           <article key={x.id}>
             <strong>{x.name}</strong>
             <small className={x.state === "Ready" ? "inboxReady" : ""}>
-              {x.image ? "Local OCR" : "Pasted"} · {x.state} {x.reason}
+              {x.document ? "Local import" : x.image ? "Local OCR" : "Pasted"} ·{" "}
+              {x.state} {x.reason}
             </small>
             {x.state === "Failed" && (
               <button onClick={() => read(x)}>Retry</button>
@@ -293,6 +336,7 @@ export function CatchUp({ s, d, close, save, busy }) {
         <button
           className="primary wide"
           disabled={
+            checking ||
             !!text.trim() ||
             !src.length ||
             src.some((x) => x.state !== "Ready" || !x.text?.trim())
@@ -305,7 +349,8 @@ export function CatchUp({ s, d, close, save, busy }) {
       </section>
     );
   let items = rows.filter((x) => !x.skip),
-    draft = { ...d, items, confirmed: true },
+    { incoming, ...cleanDraft } = d,
+    draft = { ...cleanDraft, items, confirmed: true },
     after,
     warning;
   try {
@@ -316,7 +361,24 @@ export function CatchUp({ s, d, close, save, busy }) {
   return (
     <section className="follow">
       <p>Check each item. A screenshot is not bank verification.</p>
-      {rows.map((x, i) => {
+      {rows.length > 30 && (
+        <p>
+          Review up to 30 entries per save. Split longer batches by editing
+          sources.{" "}
+          <button disabled={!page} onClick={() => setPage(page - 1)}>
+            Previous
+          </button>{" "}
+          {page + 1} / {Math.ceil(rows.length / 30)}{" "}
+          <button
+            disabled={(page + 1) * 30 >= rows.length}
+            onClick={() => setPage(page + 1)}
+          >
+            Next
+          </button>
+        </p>
+      )}
+      {rows.slice(page * 30, page * 30 + 30).map((x, offset) => {
+        const i = page * 30 + offset;
         let set = (fields) => edit(i, fields);
         return (
           <article className="reviewItem" key={i}>

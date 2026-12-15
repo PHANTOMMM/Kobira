@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import { readSource } from "./imports.mjs";
+import { zipSync, strToU8 } from "fflate";
+const file = (name, text) => new File([text], name);
+let z = zipSync({ "Chat.txt": strToU8("Ayo sent 20k") });
+assert.equal(await readSource(file("whatsapp.zip", z)), "Ayo sent 20k");
+assert.equal(await readSource(file("a.txt", "test")), "test");
+await assert.rejects(readSource(file("a.pdf", "not a PDF")));
+await assert.rejects(readSource(file("a.ogg", "abc")));
+console.log("PASS text, chat archive, bad audio and PDF");

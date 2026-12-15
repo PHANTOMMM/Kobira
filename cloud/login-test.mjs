@@ -24,7 +24,7 @@ try {
   await p.getByText("Email me a sign-in link", { exact: true }).waitFor();
   assert.equal(
     await p.getByText("Continue with Google", { exact: true }).count(),
-    0,
+    1,
   );
   assert(!p.url().includes("error="));
   assert(
@@ -38,7 +38,7 @@ try {
   await p.getByText("Sign in again", { exact: true }).first().waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    "PASS production-origin browser: cancelled login, email validation, disabled Google hidden, signed-out access blocked",
+    "PASS production-origin browser: cancelled login, email validation, Google available, signed-out access blocked",
   );
 } finally {
   await b.close();

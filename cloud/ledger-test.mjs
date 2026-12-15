@@ -61,6 +61,18 @@ try {
   let b = await call({ action: "pull" }, owner, second);
   let job = view(b.book).jobs[0];
   assert.equal(job.due, 4000000);
+  const { seal, openArchive } = await import("./archive.mjs");
+  const { restore } = await import("../global.mjs");
+  const key = crypto.getRandomValues(new Uint8Array(32));
+  const source = await sql(
+    `select owner_id,data from kobira.versions where owner_id='${owner}' order by seq desc limit 1`,
+  );
+  const recovered = restore(
+    openArchive(seal(source, key), key)[0].data,
+    "v3:personal",
+  );
+  assert.deepEqual(view(recovered), view(b.book));
+  console.log("PASS isolated encrypted Postgres book recovery");
   assert.equal(job.costs.NGN, 2500000);
   assert.equal(preview(job, "15000").due, 2500000);
   assert.equal(b.snapshots.length, 2);

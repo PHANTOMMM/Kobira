@@ -22,6 +22,7 @@ let { outputFiles } = await build({
     process.argv.includes("--legacy") ? "main.tsx" : "workspace.tsx",
   ],
   bundle: true,
+  external: ['/tools/*'],
   write: false,
   jsx: "automatic",
   minify: true,
@@ -43,5 +44,5 @@ const ocr = JSON.stringify([
 ]);
 fs.writeFileSync(
   process.argv.includes("--legacy") ? "Kobira-legacy.html" : "Kobira-3.html",
-  `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kobira | Run your business by conversation.</title><style>/*${fs.readFileSync("node_modules/@fontsource-variable/dm-sans/LICENSE", "utf8").replaceAll("*/", "* /")}*/@font-face{font-family:Jakarta;src:url(data:font/woff2;base64,${font});font-weight:200 800;font-display:swap}${process.argv.includes("--legacy") ? fs.readFileSync("style.css") + fs.readFileSync("remodel.css") : fs.readFileSync("global.css") + fs.readFileSync("studio.css") + fs.readFileSync("desk.css")}</style><body><div id="root"></div><script>window.ocr=${ocr};</script><script>${outputFiles[0].text.replaceAll("</script", "<\\/script")}</script></body></html>`,
+  `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="manifest" href="/manifest.webmanifest"><title>Kobira | Run your business by conversation.</title><style>/*${fs.readFileSync("node_modules/@fontsource-variable/dm-sans/LICENSE", "utf8").replaceAll("*/", "* /")}*/@font-face{font-family:Jakarta;src:url(data:font/woff2;base64,${font});font-weight:200 800;font-display:swap}${process.argv.includes("--legacy") ? fs.readFileSync("style.css") + fs.readFileSync("remodel.css") : fs.readFileSync("global.css") + fs.readFileSync("studio.css") + fs.readFileSync("desk.css")}</style><body><div id="root"></div><script>window.ocr=${ocr};</script><script>${outputFiles[0].text.replaceAll("</script", "<\\/script")}</script></body></html>`,
 );
