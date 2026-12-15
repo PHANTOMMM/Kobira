@@ -14,6 +14,13 @@ const draft = { kind: "Payment", text: "Adanna paid 100", order: "old", c: 0,
 const update = (replyText, rows = jobs, d = draft, aliases = {}) =>
   correctPayment({ ...d, replyText }, rows, i => people[i], aliases);
 
+test('joint name and amount correction',()=>{
+ const revise=replyText=>correctPayment({...draft,value:'10000',replyText},jobs,i=>['Ada','Bisi','Kemi'][i],{});
+ const r=revise('No be Ada 10k, na Bisi 15k');
+ assert.deepEqual([r.customer,r.value,r.confirmed],['Bisi','15000',false]);
+ assert.equal(revise('No be Ada 10k, na Bisi').value,'');
+});
+test('cancel discards draft',()=>assert.equal(update('cancel'),null));
 test("exact customer beats substrings and stale choices; switch requires review", () => {
   const before = structuredClone([jobs, draft]);
   const next = update("No, na Ada, not Adanna");

@@ -13,14 +13,18 @@ export function correctPayment(d, jobs, name, aliases) {
   const next = { ...d, confirmed: false, explicit: false, allocations: {},
     replyText: "", text: d.text + " · " + text };
   const phrase = text.trim().toLowerCase().replace(/[.!]$/, "");
+  if (/^(?:cancel|discard|forget|stop)(?: (?:it|that|am|this|the draft))?$/.test(phrase)) return null;
   const negativeFirst = /^no\s+be\s+/.test(phrase);
   const parts = negativeFirst
     ? phrase.replace(/^no\s+be\s+/, "").split(/[, ]+na\s+/).reverse()
     : phrase.replace(/^(?:no|actually)[, ]+/, "")
       .replace(/^(?:na|i meant|change (?:it )?to|for)\s+/, "")
       .split(/[, ]+(?:not|no\s+be)\s+/);
-  const [target, rejected] = parts;
   const names = j => [name(j.c), ...(aliases?.[j.c] || [])].map(n => n.trim().toLowerCase());
+  const split = part => jobs.some(j=>names(j).includes(part)) ? [part] : part.split(/\s+(?=\d+(?:\.\d+)?k?$)/);
+  const [target, replacement] = split(parts[0]);
+  const [rejected, removed] = split(parts[1] || '');
+  if (removed || replacement || (parts.length > 1 && /\d/.test(phrase))) next.value = '';
   const exact = due.filter(j => names(j).includes(target));
   function select(rows) {
     return { ...next, order: undefined, c: undefined, customer: undefined,
@@ -29,6 +33,7 @@ export function correctPayment(d, jobs, name, aliases) {
   if (parts.length > 2 || (negativeFirst && !rejected)) return select(due);
   if (rejected && (!jobs.some(j => names(j).includes(rejected)) ||
     exact.some(j => names(j).includes(rejected)))) return select(due);
+  if (replacement && exact.length) next.value = replacement.endsWith('k') ? String(Number(replacement.slice(0,-1))*1000) : replacement;
   if (exact.length > 1) return select(exact);
   const partial = due.filter(j => names(j).some(n => n.includes(target)));
   if (!exact.length && partial.length) return select(partial);

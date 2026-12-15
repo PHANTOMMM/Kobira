@@ -841,7 +841,7 @@ function App({cloud=null}) {
           {d.wording && <p>On-device suggestion: {d.wording}</p>}
         </blockquote>
       );
-    const clarify=k==='Payment'&&d.text&&<div><label>Follow up<input value={d.replyText||''} maxLength={120} placeholder="The wedding dress, or make it 35k" onChange={e=>edit({replyText:e.target.value})}/></label>{button('Update draft',()=>{try{edit(correctPayment(d,v.jobs,name,s.aliases))}catch(e){E(e.message)}})}</div>;
+    const clarify=k==='Payment'&&d.text&&<div><label>Follow up<input value={d.replyText||''} maxLength={120} placeholder="The wedding dress, or make it 35k" onChange={e=>edit({replyText:e.target.value})}/></label>{button('Update draft',()=>{try{const next=correctPayment(d,v.jobs,name,s.aliases); if(next===null) close(); else edit(next)}catch(e){E(e.message)}})}</div>;
     const backupInput = (
       <label>
         Restore an exported backup into an empty business

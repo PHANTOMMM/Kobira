@@ -48,8 +48,10 @@ try {
   await p.locator("dialog input").evaluateAll((nodes) => {
     if (!nodes.some((x) => x.value === "35000")) throw Error("wrong amount");
   });
-  await p.getByLabel("Close", { exact: true }).first().click();
-  console.log("PASS fuzzy clarification and unsaved correction");
+  await p.getByLabel('Follow up').fill('cancel');
+  await click('Update draft');
+  await p.locator('dialog').waitFor({state:'hidden',timeout:3000});
+  console.log('PASS fuzzy clarification, unsaved correction and cancellation');
   await click("Catch up on missed records");
   let doc = await PDFDocument.create();
   doc.addPage().drawText("Fuel Store TOTAL NGN 4500");

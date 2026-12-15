@@ -67,8 +67,7 @@ export function reply(t, labels) {
 }
 export async function reconstruct(s, src, today) {
   let rows = [],
-    previous = null,
-    lastWho = "",
+    recent = new Map(),
     lines = src.text
       .replace(/[\u200e\u200f]/g, "")
       .split(/\r?\n|;\s+|(?<=[.!])\s+(?=[A-Z])/)
@@ -97,19 +96,22 @@ export async function reconstruct(s, src, today) {
         ].join("-");
         if (new Date(date).toISOString().slice(0, 10) !== date) throw Error();
       }
+      const prior = recent.get(who);
+      const previous = prior?.date === date ? rows[prior.index] : null;
+      function hold() {
+        rows[prior.index] = {kind:'Evidence',sources:[...previous.sources,...sources]};
+        recent.delete(who);
+      }
       if (retracted(t)) {
-        if (previous && lastWho===who && !/\d/.test(t)) {
-          rows[rows.length-1]={kind:'Evidence',sources:[...previous.sources,...sources]};
+        if (previous && !/\d/.test(t)) {
+          hold();
         } else rows.push({kind:'Evidence',sources});
-        previous=null;
+        recent.delete(who);
         continue;
       }
-      if (!t || unsafe.test(t) || t.length > 700) throw Error();
-      if (
-        previous &&
-        who === lastWho &&
-        /^(actually|make it|i meant|change to)/i.test(t)
-      ) {
+      if (previous && /^(actually|make it|make am|i meant|change to)\b/i.test(t)) {
+        try {
+        if (unsafe.test(t) || t.length > 700) throw Error();
         let { amount: v } = reply(t, []);
         if (!v) throw Error();
         previous.value = major(
@@ -121,14 +123,16 @@ export async function reconstruct(s, src, today) {
           previous.currency,
         );
         previous.sources.push(...sources);
+        } catch { hold(); }
         continue;
       }
+      if (!t || unsafe.test(t) || t.length > 700) throw Error();
       if (who && s.people.some((p) => clean(p) === clean(who)))
         t = t.replace(
           /^i (?:have |just )?(paid|sent|transferred) /i,
           (_, v) => who + " " + v + " ",
         );
-      if (previous?.customer && lastWho === who)
+      if (previous?.customer && prior.index === rows.length-1)
         t = t.replace(
           /^(she|he|they) (?=paid |sent )/i,
           () => previous.customer + " ",
@@ -148,10 +152,10 @@ export async function reconstruct(s, src, today) {
         if (m && +m[1] <= 12 && +m[2] <= 12 && m[1] !== m[2]) x.date = "";
         rows.push(x);
       }
-      previous = parts.at(-1);
-      lastWho = who;
+      if (parts.length === 1) recent.set(who,{index:rows.length-1,date});
+      else recent.delete(who);
     } catch {
-      previous = null;
+      recent.delete(who);
       if (
         /\d|paid|sent|transfer|pay|cash|deposit/i.test(t) ||
         lines.length === 1
