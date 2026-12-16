@@ -16,7 +16,17 @@ export function openArchive(file, key) {
   let rows = JSON.parse(
     gunzipSync(Buffer.concat([d.update(file.subarray(28)), d.final()])),
   );
+  if (!Array.isArray(rows)) throw Error("Invalid archive");
+  const counted = rows.some(row => Object.hasOwn(row, "total"));
+  const owners = new Set();
+  for (const {owner_id} of rows) {
+    const owner = typeof owner_id === 'string' && owner_id.trim().toLowerCase();
+    if (!owner || owners.has(owner)) throw Error('Invalid archive owner');
+    owners.add(owner);
+  }
   for (let row of rows) {
+    if (counted && row.total !== rows.length && row.total !== String(rows.length))
+      throw Error("Incomplete archive");
     let copy = restore(row.data, "v3:personal");
     view(copy);
   }

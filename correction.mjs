@@ -12,43 +12,54 @@ export function correctPayment(d, jobs, name, aliases) {
   const text = d.replyText || "";
   const next = { ...d, confirmed: false, explicit: false, allocations: {},
     replyText: "", text: d.text + " · " + text };
-  const phrase = text.trim().toLowerCase().replace(/[.!]$/, "");
+  const phrase = text.trim().toLowerCase().replace(/[.!]+$/, "").replace(/\s+/g, " ")
+    .replace(/\b\d{1,3}(?:,\d{3})+\b/g, amount => amount.replaceAll(',', ''));
   if (/^(?:cancel|discard|forget|stop)(?: (?:it|that|am|this|the draft))?$/.test(phrase)) return null;
-  const negativeFirst = /^no\s+be\s+/.test(phrase);
+  const negativeFirst = /^(?:no be|not) /.test(phrase);
   const parts = negativeFirst
-    ? phrase.replace(/^no\s+be\s+/, "").split(/[, ]+na\s+/).reverse()
+    ? phrase.replace(/^(?:no be|not) /, "").split(/, *(?:na )?| na /).reverse()
     : phrase.replace(/^(?:no|actually)[, ]+/, "")
-      .replace(/^(?:na|i meant|change (?:it )?to|for)\s+/, "")
-      .split(/[, ]+(?:not|no\s+be)\s+/);
+      .replace(/^(?:na|i meant|change (?:it )?to|for) /, "")
+      .split(/[, ]+(?:not|no be) /);
   const names = j => [name(j.c), ...(aliases?.[j.c] || [])].map(n => n.trim().toLowerCase());
-  const split = part => jobs.some(j=>names(j).includes(part)) ? [part] : part.split(/\s+(?=\d+(?:\.\d+)?k?$)/);
+  function split(part) {
+    if (jobs.some(j => names(j).includes(part))) return [part];
+    const match = part.match(/^(.+?)[, ]+(?:(?:paid|pay|don pay) )?(\d+(?:\.\d+)?k?)$/);
+    return match ? match.slice(1) : [part];
+  }
   const [target, replacement] = split(parts[0]);
   const [rejected, removed] = split(parts[1] || '');
-  if (removed || replacement || (parts.length > 1 && /\d/.test(phrase))) next.value = '';
+  if (removed || replacement || ((negativeFirst || parts.length > 1) && /\d/.test(phrase))) next.value = '';
   const exact = due.filter(j => names(j).includes(target));
   function select(rows) {
     return { ...next, order: undefined, c: undefined, customer: undefined,
       choices: rows.map(j => j.id), suggestion: true };
   }
   if (parts.length > 2 || (negativeFirst && !rejected)) return select(due);
+  const expand = v => v.endsWith('k') ? String(Number(v.slice(0, -1)) * 1000) : v;
+  const numeric = v => /^\d+(?:\.\d+)?k?$/.test(v);
+  if (!replacement && !removed && numeric(target) && numeric(rejected) &&
+      !jobs.some(j => names(j).includes(target) || names(j).includes(rejected))) {
+    if (Number(expand(target)) === Number(expand(rejected))) return select(due);
+    return { ...next, value: expand(target) };
+  }
   if (rejected && (!jobs.some(j => names(j).includes(rejected)) ||
     exact.some(j => names(j).includes(rejected)))) return select(due);
-  if (replacement && exact.length) next.value = replacement.endsWith('k') ? String(Number(replacement.slice(0,-1))*1000) : replacement;
+  if (replacement && exact.length) next.value = expand(replacement);
   if (exact.length > 1) return select(exact);
+  if (!exact.length && jobs.some(j => names(j).includes(target))) return select(due);
   const partial = due.filter(j => names(j).some(n => n.includes(target)));
   if (!exact.length && partial.length) return select(partial);
   let result = {};
   if (!exact.length) {
     try {
-      result = reply(text, list.map(j => name(j.c) + " " + j.description));
+      const input = phrase.replace(/^no[, ]+(?=(?:make (?:it|am) )?\d)/, '');
+      result = reply(input, list.map(j => name(j.c) + " " + j.description));
     } catch {
       return select(due);
     }
   }
-  if (result.amount) {
-    const v = result.amount;
-    return { ...next, value: v.endsWith("k") ? String(Number(v.slice(0, -1)) * 1000) : v };
-  }
+  if (result.amount) return { ...next, value: expand(result.amount) };
   const job = exact[0] || list[result.index];
   if (d.explicitCode && d.explicitCode !== job.currency) throw Error("Check the currency.");
   return { ...next, order: job.id, customer: name(job.c), c: job.c, currency: job.currency,

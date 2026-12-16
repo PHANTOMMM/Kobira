@@ -48,6 +48,10 @@ export async function drain(scope, send) {
     let d = (await cache(scope)).queue[0];
     if (!d) return;
     let result = await send(d);
+    const book = result?.book;
+    if (book?.key !== d.key || !Array.isArray(book?.ops) || !book.ops.includes(d.id)) {
+      throw Object.assign(Error("Sync conflict: change not acknowledged"), { status: 409 });
+    }
     await cache(scope, (x) => {
       if (x.queue[0]?.id === d.id) {
         x.queue.shift();

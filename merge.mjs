@@ -18,13 +18,15 @@ export function combine(current, guest) {
     [...v.history.map((e) => e.id), ...(g.ops || [])].some((id) => ids.has(id))
   )
     throw Error("Shared history detected. Do not import this copy twice.");
-  const key = (x) => x.normalize("NFKC").trim().toLowerCase(),
-    people = new Set(b.people.map(key)),
-    products = new Set(b.products.map((p) => key(p.name)));
-  if (
-    g.people.some((n) => people.has(key(n))) ||
-    g.products.some((p) => products.has(key(p.name)))
-  )
+  const key = (x) => x.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+  const keys = (name, aliases = []) => [key(name), ...aliases.map(key).filter(Boolean)];
+  const people = (book) => book.people.flatMap((name, i) => keys(name, book.aliases[i]));
+  const products = (book) => book.products.flatMap((p) => keys(p.name, p.aliases ?? []));
+  function overlaps(names) {
+    const existing = new Set(names(b));
+    return names(g).some((name) => existing.has(name));
+  }
+  if (overlaps(people) || overlaps(products))
     throw Error(
       "Possible duplicate customer or product. Compare the two lists. Merge blocked.",
     );

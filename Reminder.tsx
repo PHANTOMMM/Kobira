@@ -42,16 +42,13 @@ export function Reminder({ s, o, load, close }) {
       M(e.message);
     }
   }
+  const job = view(book).jobs.find(j => j.id === o.id);
   return (
     <section className="follow">
       <small>
-        {book.people[o.c]} · {o.description} · Current balance:{" "}
-        {fmt(
-          view(book).jobs.find((j) => j.id === o.id).due,
-          o.currency,
-          s.locale,
-        )}{" "}
-        {o.deadline && " · " + o.deadline}
+        {book.people[job.c]} · {job.description} · Current balance:{" "}
+        {fmt(job.due, job.currency, book.locale)}{" "}
+        {job.deadline && " · " + job.deadline}
       </small>
       {!blocked && (
         <>
@@ -78,7 +75,7 @@ export function Reminder({ s, o, load, close }) {
             />
           </label>
           <label>International WhatsApp number
-            <input type="tel" autoComplete="off" placeholder="+234…" maxLength={24} value={phone} onChange={e=>setPhone(e.target.value)}/>
+            <input type="tel" autoComplete="off" placeholder="+234…" value={phone} onChange={e=>setPhone(e.target.value)}/>
           </label>
           <p>
             Confirm the number before opening WhatsApp. Nothing is sent automatically.

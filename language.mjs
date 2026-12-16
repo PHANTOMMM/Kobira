@@ -34,6 +34,23 @@ const markers = new RegExp(
     "|naira|dollars?|pounds?|euros?|thousand|million|today|yesterday|tomorrow|next|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b|[₦£€$₹%]|\\d+(?:[.,]\\d+)*k?",
   "gi",
 );
+// Matching numbers alone cannot distinguish a deposit from a balance due.
+// Permit one equivalent action phrase, keeping all other words in place.
+function factText(text, kind) {
+  const t = text.trim().toLowerCase().replace(/\s+/g, " ").replace(/[.!]+$/, "");
+  switch (kind) {
+    case "Payment":
+      return t.replace(/\b(?:forwarded|sent|transferred|wired|remitted|paid)\b/, "paid");
+    case "Order":
+      return t.replace(/\b(?:placed an order for|commissioned|ordered)\b/, "ordered");
+    case "Booking":
+      return t.replace(/\b(?:reserved|scheduled|booked)\b/, "booked");
+    case "Sale":
+      return t.replace(/\b(?:purchased|bought)\b/, "bought");
+    default:
+      return t;
+  }
+}
 export function validateSuggestion(s, text, today, x) {
   if (
     !x ||
@@ -51,6 +68,7 @@ export function validateSuggestion(s, text, today, x) {
   const sig = (t) => JSON.stringify(t.toLowerCase().match(markers) || []);
   if (
     sig(x.wording) !== sig(text) ||
+    factText(x.wording, x.kind) !== factText(text, x.kind) ||
     /\b(?:not|never|didn.t|won.t|maybe|ignore|delete|send|refund|later|tomorrow|yesterday|instead|actually|cancel|reverse)\b/i.test(
       text,
     )

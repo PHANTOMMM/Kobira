@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { transformSync } from 'esbuild';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createElement } from 'react';
+
+// Transform only the component under test, in memory. No app build or OCR downloads.
+const require = createRequire(import.meta.url);
+function component(name, overrides = {}) {
+  const source = readFileSync(new URL(`./${name}.tsx`, import.meta.url), 'utf8');
+  const { code } = transformSync(source, { loader: 'tsx', jsx: 'automatic', format: 'cjs' });
+  const exports = {};
+  new Function('module', 'require', code)(exports, id => overrides[id] ?? require(id));
+  return exports.exports;
+}
+const s = { name: 'Test Store', people: ['Customer 15'], locale: 'en-US', zone: 'UTC', accepted: ['USD','CAD'] };
+const { Invoice } = component('invoice');
+for (const kind of ['Order', 'Sale']) {
+  test(`${kind} print shows actual quantity and partial credit`, () => {
+    const o = { id: 'QA15:0', c: 0, date: '2025-02-01', description: 'Fabric', kind, quantity: '2.5', currency: 'CAD', amount: 12550, paid: 5045, due: 7505 };
+    const html = renderToStaticMarkup(createElement(Invoice, { s, o }));
+    for (const line of ['Fabric × 2.5', 'Total: CAD 125.5', 'Confirmed credits: CAD 50.45', 'Balance due: CAD 75.05']) assert.ok(html.includes(line), line);
+  });
+}

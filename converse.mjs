@@ -54,10 +54,10 @@ export function interpret(s, text, today) {
   let raw = text.trim().replace(/’/g, "'").replace(/(^|[\s₦£€$₹])\.(?=\d)/g, '$10.');
   ok(!/\n\s*(?:actually|make it|make am|i meant|change to)\b/i.test(raw), 'Review the corrected amount and currency in Catch-Up.');
   if (!raw.includes("?") && !/\b(?:what if|suppose|imagine)\b/i.test(raw)) {
-    ok(!/\b(?:hypothetically|neva|nova|no gree|(?:wan|go|fit|wants? to) (?:pay|send|wire|transfer|drop|settle))\b/i.test(raw), 'No confirmed payment. Check the message.');
+    ok(!/\b(?:hypothetically|neva|nova|no gree|(?:wan|go|fit|wants? to)\s+(?:(?:still|soon)\s+)?(?:pay|send|wire|transfer|drop|settle))\b/i.test(raw), 'No confirmed payment. Check the message.');
     ok(!retracted(raw), 'This may have been cancelled or reversed. Verify the payment first.');
     ok(
-      !/\b(?:promis\w*|hasn't|haven't|hasnt|not yet|unpaid|no (?:don )?pay|didn't|won't|plans? to|going to|will|pending|failed|isn't|has not|hadn't|never)\b/i.test(
+      !/\b(?:promis\w*|hasn't|haven't|hasnt|not yet|unpaid|no\s+(?:(?:don|dey|yet)\s+)?(?:pay|paid)|didn't|won't|plans? to|going to|will|pending|failed|isn't|has not|hadn't|never)\b/i.test(
         raw,
       ) || /will pay for .* later/i.test(raw),
       "No confirmed payment. Check the message.",

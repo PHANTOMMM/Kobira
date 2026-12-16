@@ -18,7 +18,7 @@ export function Invoice({ s, o, close, prepare }) {
       ...(o.deadline ? ["Due: " + o.deadline] : []),
       ...(o.terms ? ["Terms: " + o.terms] : []),
       "Description · Quantity",
-      o.description + " × " + (o.kind === "Sale" ? o.quantity : 1),
+      o.description + " × " + (o.quantity || 1),
       "Total: " + f(o.amount),
       "Confirmed credits: " + f(o.paid),
       "Balance due: " + f(o.due),

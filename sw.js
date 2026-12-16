@@ -7,6 +7,22 @@ self.addEventListener("message", (e) => {
   incoming.delete(id);
   e.ports[0].postMessage(item && item.until > Date.now() ? item.data : null);
 });
+// Match readSource extensions; phone shares often omit a specific MIME type.
+function supportedFile(file) {
+  if (!file.size || file.size > 10000000) return false;
+  const ext = file.name.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1];
+  const type = file.type.split(';')[0];
+  const generic = !type || type === 'application/octet-stream';
+  if (/^(mp3|wav|m4a|ogg|opus|webm|aac|mp4)$/.test(ext))
+    return generic || type.startsWith('audio/') || type === 'application/ogg';
+  const types = {
+    png: ['image/png'], jpg: ['image/jpeg'], jpeg: ['image/jpeg'], webp: ['image/webp'],
+    txt: ['text/plain'], csv: ['text/csv', 'text/plain'], md: ['text/plain', 'text/markdown'],
+    pdf: ['application/pdf'], zip: ['application/zip', 'application/x-zip-compressed'],
+    docx: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  };
+  return Object.hasOwn(types, ext) && (generic || types[ext].includes(type));
+}
 async function receive(r) {
   const redirect = (hash) =>
     Response.redirect(self.location.origin + "/#shared-" + hash, 303);
@@ -21,7 +37,7 @@ async function receive(r) {
           .join("\n") || String(data.get("title") || "");
     if (
       files.length > 5 ||
-      files.some((f) => !f.size || f.size > 10000000) ||
+      files.some((f) => !supportedFile(f)) ||
       text.length > 100000 ||
       (!text && !files.length)
     )

@@ -4,7 +4,8 @@ export function propose(s, src, today) {
   let { text, name, image, note } = src,
     textOnly = text.trim(),
     date = text.match(/\b\d{4}-\d\d-\d\d\b/)?.[0],
-    ref = text.match(/(?:reference|ref|receipt)\s*[:#]\s*([\w-]+)/i)?.[1],
+    refs = [...text.matchAll(/\b(?:reference|ref|receipt)\s*[:#]\s*([\w-]+)/gi)].map(m => m[1]),
+    ref = refs[0],
     sources = [{ name, note, ref }],
     x;
   if (
@@ -14,12 +15,24 @@ export function propose(s, src, today) {
   )
     return { sources, kind: "Evidence" };
   if (image) {
-    let m = text.match(
-      /\b(total|amount|transfer|payment|credit(?:ed)?)\s*:?\s*([a-z]{3}|₦)\s*([\d.,]+)\b/i,
-    );
-    if (!m) return { sources, kind: "Evidence" };
-    let currency = m[2] === "₦" ? "NGN" : m[2].toUpperCase();
-    if (!s.accepted.includes(currency)) return { sources, kind: "Evidence" };
+    const evidence = { sources, kind: "Evidence" };
+    if (refs.some(r => r.toLowerCase() !== ref.toLowerCase()) ||
+        /\b(?:unsuccessful|declined|cancelled|canceled|voided|refunded|unpaid|not (?:successful|received|completed))\b/i.test(text)) return evidence;
+    const claims = text.matchAll(/\b(total|amount|transfer|payment|credit(?:ed)?)\s*:?\s*([a-z]{3}|₦)\s*([\d.,]+)\b/gi);
+    for (const [, label, code, raw] of claims) {
+      const currency = code === "₦" ? "NGN" : code.toUpperCase();
+      if (!s.accepted.includes(currency)) return evidence;
+      const kind = /^total$/i.test(label) ? "Expense" : "Payment";
+      let value;
+      try {
+        value = major(amount(raw, currency, s.locale), currency);
+      } catch {
+        return evidence;
+      }
+      if (x && (kind !== x.kind || currency !== x.currency || value !== x.value)) return evidence;
+      x = { kind, currency, value, explicitCode: currency };
+    }
+    if (!x) return evidence;
     let people = s.people.filter(
       (p) =>
         text
@@ -29,11 +42,8 @@ export function propose(s, src, today) {
         text.toLowerCase().includes("from " + p.toLowerCase() + "\n"),
     );
     x = {
-      kind: /total/i.test(m[1]) ? "Expense" : "Payment",
+      ...x,
       description: text.split("\n")[0].slice(0, 100),
-      value: major(amount(m[3], currency, s.locale), currency),
-      currency,
-      explicitCode: currency,
       customer: people.length === 1 ? people[0] : "",
       date: date || "",
     };

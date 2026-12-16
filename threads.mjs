@@ -75,14 +75,18 @@ export async function reconstruct(s, src, today) {
   if (src.image && !src.document) return [propose(s, src, today)];
   if (lines.length > 1500)
     throw Error("Split the conversation into smaller files.");
-  let ai = 3;
+  let ai = 3, header;
+  const correction = /^(actually|make it|make am|i meant|change (?:it )?to)\b/i;
   for (let [n, line] of lines.entries()) {
-    let m = line.match(
-        /^\[?(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4}),?\s+\d+:\d+(?::\d+)?(?:\s*[ap]m)?\]?\s*(?:-\s*)?([^:]{1,90}):\s*(.*)$/i,
-      ),
-      who = m?.[4]?.trim() || "",
-      t = normal(m ? m[5] : line),
-      date = today;
+    const match = line.match(
+      /^\[?(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4}),?\s+\d+:\d+(?::\d+)?(?:\s*[ap]m)?\]?\s*(?:-\s*)?([^:]{1,90}):\s*(.*)$/i,
+    );
+    let t = normal(match ? match[5] : line);
+    // Only explicit follow-ups may inherit the preceding WhatsApp header.
+    if (match || !(correction.test(t) || (!line.includes(':') && retracted(t))))
+      header = match;
+    const m = header, who = m?.[4]?.trim() || "";
+    let date = today;
     let name = src.name + (lines.length > 1 ? " #" + (n + 1) : ""),
       sources = [{ name, note: src.note }];
     try {
@@ -103,13 +107,13 @@ export async function reconstruct(s, src, today) {
         recent.delete(who);
       }
       if (retracted(t)) {
-        if (previous && !/\d/.test(t)) {
+        if (previous && (!/\d/.test(t) || /\bignore my last message\b/i.test(t))) {
           hold();
         } else rows.push({kind:'Evidence',sources});
         recent.delete(who);
         continue;
       }
-      if (previous && /^(actually|make it|make am|i meant|change to)\b/i.test(t)) {
+      if (previous && correction.test(t)) {
         try {
         if (unsafe.test(t) || t.length > 700) throw Error();
         let { amount: v } = reply(t, []);

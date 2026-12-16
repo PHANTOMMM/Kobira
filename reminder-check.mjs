@@ -17,11 +17,12 @@ export function checkReminder({ book, fresh, id, text, phone, tone, channel }, a
   if (fresh.rev !== book.rev || current !== reminder(book, id, tone))
     throw Error("Records changed. Reopen the order and review the new balance.");
   const balance = fmt(job.due, job.currency, fresh.locale);
+  const number = (phone || '').replaceAll(' ', '');
+  if (channel === 'wa' && !/^\+[1-9]\d{7,14}$/.test(number)) throw Error("Enter an international WhatsApp number with + and country code.");
   // An extra amount can contradict the balance even if the original is intact.
   if (text !== current && !approve(`Current balance for ${name}: ${balance}\nConfirm the edited message states the correct amount.\n\n${text}`)) return null;
   if (channel !== "wa") return text;
-  const number = phone.replaceAll(" ", "");
-  if (!/^\+[1-9]\d{7,14}$/.test(number)) throw Error("Enter an international WhatsApp number with + and country code.");
+
   if (!approve(`Confirm WhatsApp number ${number} for ${name}. Current balance: ${balance}`)) return null;
   return `https://wa.me/${number.slice(1)}?text=${encodeURIComponent(text)}`;
 }
