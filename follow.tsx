@@ -54,7 +54,7 @@ async function scan(file) {
     if (url) URL.revokeObjectURL(url);
   }
 }
-export {Reminder} from './Reminder';
+export { DiscountReview, Reminder } from './Reminder';
 export function CatchUp({ s, d, close, save, busy }) {
   let [text, X] = useState(""),
     [src, F] = useState([]),

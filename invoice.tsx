@@ -5,7 +5,7 @@ import { day } from "./ledger.mjs";
 export function Invoice({ s, o, close, prepare }) {
   let [logo, L] = useState(""),
     [msg, M] = useState(""),
-    f = (n) => fmt(n, o.currency, s.locale),
+    f = (n) => fmt(n, o.currency, s.locale, { fixed: true }),
     client = s.people[o.c] || "Walk-in",
     ref = o.id,
     lines = [

@@ -30,6 +30,7 @@ try {
   assert(
     (await p.locator("body").innerText()).includes("cancelled or expired"),
   );
+  assert((await p.locator('body').innerText()).includes('Email links are limited during testing'));
   await p.locator("input[type=email]").fill("invalid");
   assert(
     await p.locator("input[type=email]").evaluate((e) => !e.validity.valid),

@@ -138,7 +138,7 @@ export function SignIn() {
           </label>
           <button disabled={busy}>Email me a sign-in link</button>
           <small>
-            Use the same email to recover access. No password needed.
+            Email links are limited during testing. If no link arrives, continue as a guest. Guest records stay on this device.
           </small>
         </form>
       )}

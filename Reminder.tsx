@@ -3,6 +3,16 @@ import {view, fmt} from './global.mjs';
 import {reminder} from './inbox.mjs';
 import {link} from './threads.mjs';
 import {checkReminder} from './reminder-check.mjs';
+export function DiscountReview({ o, p, locale }) {
+  const confirmed = fmt(o.due, o.currency, locale);
+  return (
+    <div aria-live="polite">
+      <p>Confirmed due: <strong>{confirmed}</strong></p>
+      {p && <p>If discounted (not saved): <strong>{fmt(p.due, o.currency, locale)}</strong></p>}
+      <p>Reminders still use {confirmed}. This preview does not change the order.</p>
+    </div>
+  );
+}
 export function Reminder({ s, o, load, close }) {
   let [tone, T] = useState("Friendly"),
     [phone, setPhone] = useState(""),
@@ -52,6 +62,7 @@ export function Reminder({ s, o, load, close }) {
       </small>
       {!blocked && (
         <>
+          <p>Shadow Mode discounts are not saved. This draft uses the confirmed balance.</p>
           <label>
             Tone
             <select

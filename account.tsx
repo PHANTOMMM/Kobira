@@ -69,6 +69,33 @@ export function Login({ prompt = false }) {
     </details>
   );
 }
+export function RestoreReview({ current, snapshot }) {
+  const now = view(current);
+  const retained = new Set(
+    view(snapshot).active.filter((e) => e.kind === "Payment").map((e) => e.id),
+  );
+  const missing = now.active.filter((e) => e.kind === "Payment" && !retained.has(e.id));
+  if (!missing.length) return <p>No current payments will disappear.</p>;
+  const jobs = new Map(now.jobs.map((j) => [j.id, j]));
+  return (
+    <section>
+      <strong>
+        {missing.length} {missing.length === 1 ? "payment" : "payments"} will disappear from active records if you restore this copy:
+      </strong>
+      <ul>
+        {missing.map((e) => {
+          const job = jobs.get(e.order);
+          return (
+            <li key={e.id} style={{ overflowWrap: "anywhere" }}>
+              {current.people[job.c]} · {job.description} · {fmt(e.amount, e.currency, current.locale)} · {e.date}
+              <br /><small>Payment ID: {e.id}</small>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
 function Stats({ book }) {
   if (!book) return <p>No saved records</p>;
   let v = view(book);
@@ -132,7 +159,16 @@ export function Account({ defaults, App }) {
     return result;
   }
   useEffect(() => {
+    function changed(e) {
+      if (e.key === 'kobira-session-ended' ||
+          (hosted && e.key === 'kobira-verified-session' && !e.newValue)) {
+        document.getElementById('root')?.setAttribute('hidden', '');
+        location.reload();
+      }
+    }
+    globalThis.window?.addEventListener('storage', changed);
     attempt(() => refresh());
+    return () => globalThis.window?.removeEventListener('storage', changed);
   }, []);
   let scope = state?.scope;
   useEffect(() => {
@@ -341,21 +377,28 @@ export function Account({ defaults, App }) {
                   key={x.id}
                   disabled={pending}
                   onClick={() =>
-                    attempt(async () =>
+                    attempt(async () => {
+                      P(null);
                       P({
                         id: x.id,
+                        at: x.at,
+                        scope,
                         ...(await rpc("preview", { scope, snapshot: x.id })),
                         rev: state.book.rev,
-                      }),
-                    )
+                      });
+                    })
                   }
                 >
                   Preview {new Date(x.at).toLocaleString()}
                 </button>
               ))}
-              {preview && (
+              {preview && preview.scope === scope && (preview.rev !== state.book.rev ? (
+                <p role="alert">Records changed. Preview the copy again before restoring.</p>
+              ) : (
                 <>
+                  <h3>After restore · {new Date(preview.at).toLocaleString()}</h3>
                   <Stats book={preview.book} />
+                  <RestoreReview current={state.book} snapshot={preview.book} />
                   <button
                     disabled={pending}
                     onClick={() =>
@@ -382,7 +425,7 @@ export function Account({ defaults, App }) {
                   </button>
                   <button onClick={() => P(null)}>Cancel</button>
                 </>
-              )}
+              ))}
             </>
           )}
           <button
@@ -405,6 +448,7 @@ export function Account({ defaults, App }) {
                     return;
                   await rpc("revoke", { scope, device: x.device });
                   if (x.device === sessions.current) {
+                    try { localStorage.setItem('kobira-session-ended', crypto.randomUUID()); } catch {}
                     if (hosted) await endSession();
                     location.replace("/");
                     location.reload();

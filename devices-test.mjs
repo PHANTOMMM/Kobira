@@ -94,7 +94,7 @@ try {
   await p.getByText("No guest records found.").waitFor({ timeout: 2500 });
   await click("Open records");
   await p.getByText("USD 500", { exact: true }).waitFor();
-  await p.screenshot({ path: "device-b.png", timeout: 45000 });
+  await p.screenshot({ path: dir + "/device-b.png", timeout: 45000 });
   await p.context().close();
   p = await device("A", a);
   await p.goto(origin + "/#account");
@@ -129,6 +129,31 @@ try {
   console.log(
     "PASS competing payment halted, explicit archive and server balance reloaded",
   );
+  await p.context().close();
+  // B has no retained guest copy. Keep its records open in a second tab.
+  p = await device("B", b);
+  await p.goto(origin + "/#account");
+  await p.getByText("USD 480", { exact: true }).waitFor();
+  const records = await p.context().newPage();
+  await records.goto(origin + "/#account");
+  const balance = records.getByText("USD 480", { exact: true });
+  await balance.waitFor();
+  await p.getByText(/Account · Synced/).click();
+  await click("Active sessions");
+  p.once("dialog", (q) => q.accept());
+  await click("Sign out");
+  await p.getByText(/^(Start clean|Sign in again)$/).first().waitFor();
+  assert.throws(() => vault.handle(b, { action: "pull" }), /Sign in again/);
+  const privateData = /Nico|Orbit|USD 480/;
+  assert.doesNotMatch(await p.locator("body").innerText(), privateData);
+  await p.goto(origin + "/#account");
+  await p.getByText(/Sign in again/i).first().waitFor();
+  assert.doesNotMatch(await p.locator("body").innerText(), privateData);
+  await records.bringToFront();
+  await balance.waitFor({ state: "hidden", timeout: 5000 });
+  await records.getByText(/Sign in again/i).first().waitFor();
+  assert.doesNotMatch(await records.locator("body").innerText(), privateData);
+  console.log("PASS sign out revokes session and hides records across tabs");
   await p.context().close();
   p = await device("B", other);
   await p.goto(origin + "/#account");

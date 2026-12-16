@@ -42,18 +42,21 @@ export function amount(v, c, locale = "en-US") {
   let kilo = /\s*(k|thousand)$/i.test(t);
   t = t.replace(/\s*(k|thousand)$/i, "");
   if (group && t.includes(group)) {
+    const hint = p
+      ? `Use "${sep}" as the decimal separator, e.g. 1${group}234${sep}56.`
+      : `Use whole amounts for ${c}, e.g. 1${group}234.`;
     ok(
       !t
         .split(sep)
         .slice(1)
         .some((part) => part.includes(group)),
-      "Check decimal separator.",
+      hint,
     );
     let chunks = t.split(sep)[0].split(group);
     ok(
       /^\d{1,3}$/.test(chunks[0]) &&
         chunks.slice(1).every((x) => /^\d{3}$/.test(x)),
-      "Check thousands separator.",
+      "Check thousands separator. " + hint,
     );
     t = t.replaceAll(group, "");
   }
@@ -69,13 +72,13 @@ export function major(n, c) {
     v = String(Math.abs(safe(n))).padStart(p + 1, "0");
   return (n < 0 ? "-" : "") + (p ? v.slice(0, -p) + "." + v.slice(-p) : v);
 }
-export function fmt(n, c, locale = "en-US") {
+export function fmt(n, c, locale = "en-US", { fixed = false } = {}) {
   let p = digits(c);
   return (
     c +
     " " +
     new Intl.NumberFormat(locale, {
-      minimumFractionDigits: 0,
+      minimumFractionDigits: fixed ? p : 0,
       maximumFractionDigits: p,
     }).format(major(n, c))
   );
@@ -847,7 +850,19 @@ export function apply(book, d) {
           (!d.explicitCode || d.ambiguous || d.explicitCode === c),
         "Separate settlement required.",
       );
-      let remaining = positive(d.value);
+      const payment = positive(d.value);
+      let remaining = payment;
+      function checkSplit(target, n) {
+        if (n <= target.due && (target === o || n < remaining)) return;
+        const money = (value) => fmt(value, c, s.locale);
+        throw Error(
+          `Check the split: ${money(n)}. Balance due: ${money(target.due)}. ` +
+          `Remaining payment: ${money(remaining)}.` +
+          (n > target.due ? ` Over by ${money(n - target.due)}.` : "") +
+          (target !== o ? ` Main order due: ${money(o.due)}.` : "") +
+          (target !== o && n >= remaining ? " Leave some for the main order." : ""),
+        );
+      }
       for (let [id, value] of Object.entries(d.allocations || {})) {
         if (!value) continue;
         let target = v.jobs.find((j) => j.id === id);
@@ -856,13 +871,11 @@ export function apply(book, d) {
           "Check allocation and customer.",
         );
         let n = positive(value);
+        checkSplit(target, n);
         remaining -= n;
-        ok(
-          n <= target.due && remaining > 0,
-          "Check the split and remaining payment.",
-        );
         add(k, n, "Payment", { order: id });
       }
+      if (remaining < payment) checkSplit(o, remaining);
       add(k, remaining, "Payment");
     } else throw Error("Read only or unsupported action.");
   }

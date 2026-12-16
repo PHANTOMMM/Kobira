@@ -23,7 +23,7 @@ import {correctPayment, orderOptions} from './correction.mjs';
 import {normal,similar} from './threads.mjs';
 import {collect,takeShare} from './share.mjs';
 import { Receipt } from "./receipt";
-import { CatchUp, Reminder } from "./follow";
+import { CatchUp, DiscountReview, Reminder } from "./follow";
 import { Invoice } from "./invoice";
 import {
   Activity,
@@ -1200,9 +1200,9 @@ function App({cloud=null}) {
     function facts(a) {
       return (
         <div className="facts">
-          {row("Agreed value", f(a.amount, a.currency))}
+          {row(k === "Preview" ? "Value if discounted" : "Agreed value", f(a.amount, a.currency))}
           {row("Received / credited", f(a.paid, a.currency))}
-          {row("Still due", f(a.due, a.currency))}
+          {k !== "Preview" && row("Still due", f(a.due, a.currency))}
           {Object.entries(a.costs).map(([c, n]) => (
             <div key={c}>{row("Recorded costs", f(n, c))}</div>
           ))}
@@ -1279,14 +1279,14 @@ function App({cloud=null}) {
       }
       return (
         <div className="shadow">
-          <strong>Preview · No changes saved</strong>
+          <strong>Shadow Mode · Preview · No changes saved</strong>
           {base}
           {check("Percentage discount", "percent")}
           {field(
             d.percent ? "Discount %" : "Discount · " + o.currency,
             "value",
           )}
-          {row("Confirmed due", f(o.due, o.currency))}
+          <DiscountReview o={o} p={p} locale={s.locale} />
           {p ? facts(p) : <p>{msg}</p>}
           {button("Close preview", () => replay(o))}
         </div>
