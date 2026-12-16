@@ -26,6 +26,7 @@ import { Receipt } from "./receipt";
 import { CatchUp, DiscountReview, Reminder } from "./follow";
 import { Invoice } from "./invoice";
 import {
+  Globe2,
   Activity,
   ArrowDownLeft,
   ChartNoAxesColumn,
@@ -192,6 +193,7 @@ function App({cloud=null}) {
   useEffect(() => {
     if (d) {
       if (!dialog.current?.open) dialog.current?.showModal();
+      dialog.current?.querySelector("#sheet-title")?.focus({preventScroll:true});
       dialog.current?.scrollTo(0, 0);
     } else dialog.current?.close();
   }, [d?.id]);
@@ -916,15 +918,21 @@ function App({cloud=null}) {
     if (k === "Settings")
       return (
         <>
-          {select("What do you do?", "preset", Object.keys(presets))}
-          {d.preset === "Something else" && field("Your work", "custom")}
-          {field("Business name", "name")}
-          {field("Number and date locale", "locale")}
-          {field("Business time zone", "zone")}
-          {field("Speech locale (browser dependent)", "voice")}
-          {select("Preferred currency", "currency", codes)}
-          <details open={!!d.initial}>
-            <summary>Other currencies · {d.accepted.join(", ")}</summary>
+          <div className="settingsBody">
+          <div className="businessBasics">
+            {field("Business name", "name", "text", {placeholder: "Enter business name"})}
+            {select("What do you do?", "preset", Object.keys(presets))}
+            {select("Preferred currency", "currency", codes)}
+            {d.preset === "Something else" && field("Your work", "custom")}
+          </div>
+          <details className="preference">
+            <summary><Globe2 />Regional settings<ChevronRight /></summary>
+            {field("Number and date locale", "locale")}
+            {field("Business time zone", "zone")}
+            {field("Speech locale (browser dependent)", "voice")}
+          </details>
+          <details className="preference">
+            <summary><Wallet />Other currencies<ChevronRight /></summary>
             <div className="currencyGrid">
               {codes
                 .filter((c) => c !== code)
@@ -946,6 +954,8 @@ function App({cloud=null}) {
                 ))}
             </div>
           </details>
+          <details className="preference">
+            <summary><Settings />Workspace options<ChevronRight /></summary>
           <label className="check">
             <input
               type="checkbox"
@@ -961,19 +971,24 @@ function App({cloud=null}) {
             Stock and product sales
           </label>
           {check("Compact text mode", "compact")}
+          </details>
+          {d.initial && (
+            <>
+              <details className="preference">
+                <summary><Files />Restore a backup<ChevronRight /></summary>
+                {backupInput}
+              </details>
+              {d.copy && button("Restore " + d.copy.name, () => save(d.copy))}
+            </>
+          )}
+          </div>
           <button
-            className="primary wide"
+            className="primary wide saveBusiness"
             disabled={busy}
             onClick={() => saveSettings()}
           >
             Save settings
           </button>
-          {d.initial && (
-            <>
-              {backupInput}
-              {d.copy && button("Restore " + d.copy.name, () => save(d.copy))}
-            </>
-          )}
         </>
       );
     if (k === "Listening")
@@ -988,8 +1003,8 @@ function App({cloud=null}) {
       return (
         <>
           <label>
-            What happened?
-            <textarea
+            <span className="sheetPrompt">What happened?</span>
+            <textarea placeholder="Try: Ada paid 15k for her dress"
               maxLength={700}
               value={d.text || ""}
               onChange={(e) => edit({ text: e.target.value })}
@@ -1018,8 +1033,10 @@ function App({cloud=null}) {
             },
             "primary wide",
           )}
-          {button("Manual", () => open("Manual"))}
-          {button("Retry voice", speak)}
+          <div className="sheetPair">
+            {button("Manual", () => open("Manual"))}
+            {button("Retry voice", speak)}
+          </div>
         </>
       );
     if (k === "Manual")
@@ -1672,6 +1689,9 @@ function App({cloud=null}) {
       {note && <div role="status">{note}</div>}
       <dialog
         ref={dialog}
+        className="sheet"
+        data-sheet={k}
+        aria-labelledby="sheet-title"
         onCancel={(e) => {
           e.preventDefault();
           if (!busy) {
@@ -1682,8 +1702,8 @@ function App({cloud=null}) {
       >
         {d && (
           <>
-            <div className="gline">
-              <h2>
+            <div className="gline sheetHead">
+              <h2 id="sheet-title" tabIndex={-1}>
                 {{
                   Catch: "Catch up",
                   Reminder: "Prepare reminder",
