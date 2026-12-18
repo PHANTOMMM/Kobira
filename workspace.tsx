@@ -68,20 +68,16 @@ function download(t, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 3000);
 }
 const uid = () => crypto.randomUUID(),
-  defaults = (key) => ({
-    ...migrate(
-      business(
-        key,
-        "Untitled",
-        "Services",
-        "USD",
-        Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-        Intl.DateTimeFormat().resolvedOptions().locale || "en-US",
-      ),
-    ),
-    accepted: ["USD", "GBP", "NGN", "EUR"],
-    voice: Intl.DateTimeFormat().resolvedOptions().locale || "en-US",
-  });
+  defaults = (key: string) => {
+    const { timeZone = "UTC", locale = "en-US" } = Intl.DateTimeFormat().resolvedOptions();
+    const nigeria = timeZone === "Africa/Lagos" || new Intl.Locale(locale).region === "NG";
+    const currency = key === "v3:personal" && nigeria ? "NGN" : "USD";
+    return {
+      ...migrate(business(key, "Untitled", "Services", currency, timeZone, locale)),
+      accepted: ["USD", "GBP", "NGN", "EUR"],
+      voice: locale,
+    };
+  };
 import {Account,Login,rpc} from './account';import {enqueue,cache} from './outbox.mjs';
 function App({cloud=null}) {
   let [offer,Offer]=useState(false),[s, S] = useState(null),
@@ -542,14 +538,11 @@ function App({cloud=null}) {
       </button>
     );
   }
-    const cs = Object.keys(v.groups);
-    if (!cs.length) cs.push(s.currency);
-    const c =
-        choice?.key === key && cs.includes(choice.code)
-          ? choice.code
-          : cs.includes(s.currency)
-            ? s.currency
-            : cs[0];
+  const recorded = Object.keys(v.groups);
+  const cs = [...new Set([s.currency, ...s.accepted, ...recorded])];
+  const c = choice?.key === key && cs.includes(choice.code)
+    ? choice.code
+    : recorded.includes(s.currency) || !recorded.length ? s.currency : recorded[0];
   const data=report(v,c,period,date||today,rangeStart??today,end??today);
   const inRange=t=>t>=data.from&&t<=data.to;
   const chart=<Finance key={[period,c,date,rangeStart,end].join(':')} data={data} period={period} setPeriod={setPeriod} day={date||today} setDay={t=>A(t||today)} from={rangeStart??today} to={end??today} setFrom={setStart} setTo={setEnd} c={c} cs={cs} choose={code=>setChoice({key,code})} f={f} locale={s.locale} inspect={b=>open('Breakdown',{currency:c,from:b.from,to:b.to})}/>;
@@ -626,7 +619,7 @@ function App({cloud=null}) {
           </div>
           <div className="desk">
             {chart}
-            {!data.error && cs.length>1 && moneyPanel(data.groups)}
+            {data.groups && Object.keys(data.groups).length>1 && moneyPanel(data.groups)}
             <div className="worklist">
               <div className="gline">
                 <h2>{work}</h2>

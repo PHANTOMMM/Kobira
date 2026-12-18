@@ -48,7 +48,6 @@ export function Finance({
     <section className="cash" aria-label="Income versus expenses">
       <div className="gline">
         <h2>Cash flow</h2>
-        {cs.length > 1 ? (
           <select
             aria-label="Chart currency"
             value={c}
@@ -58,9 +57,6 @@ export function Finance({
               <option key={x}>{x}</option>
             ))}
           </select>
-        ) : (
-          <strong>{c}</strong>
-        )}
       </div>
       <div className="periods">
         {["Daily", "Weekly", "Monthly", "Custom"].map((p) => (
