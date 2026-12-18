@@ -1,0 +1,247 @@
+.global .cash,
+.global .reportBlock {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: clamp(14px, 2vw, 24px);
+  margin: 0 0 16px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.global .cash h2,
+.reportBlock h3 {
+  margin: 0;
+  letter-spacing: -0.04em;
+}
+.cash .gline > strong,
+.cash small,
+.cash label {
+  color: #555969;
+  font-size: 13px;
+}
+.global .cash select {
+  width: auto;
+  margin: 0;
+  padding: 6px 10px;
+}
+.global .catchNow {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  font-size: 15px;
+  color: #253d9f;
+  background: #e8edff;
+  border-radius: 15px;
+  margin-top: 12px;
+  text-align: left;
+}
+.catchNow svg:last-child {
+  margin-left: auto;
+}
+.global .catchNow:hover {
+  background: #dce4ff;
+}
+.periods,
+.dates,
+.cashPair,
+.bars,
+.global .cash .net {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.periods {
+  margin: 16px 0 10px;
+  background: #f3f4f8;
+  border-radius: 12px;
+  padding: 3px;
+  gap: 1px;
+}
+.global .periods button {
+  flex: 1;
+  background: none;
+  font-size: 13px;
+  padding: 0;
+  min-height: 40px;
+  border-radius: 9px;
+  color: #555969;
+  border: 0;
+}
+.global .periods button[aria-pressed="true"] {
+  color: #253d9f;
+  background: white;
+  box-shadow: 0 1px 4px #2222;
+}
+.global .dates label {
+  min-width: 0;
+  margin: 0;
+  font-size: 12px;
+}
+.global .dates input {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  margin: 3px 0 0;
+  font-size: 16px;
+  padding: 4px 6px;
+  border-radius: 8px;
+}
+.dates small {
+  text-align: right;
+  max-width: 45%;
+}
+.cashPair {
+  margin: 20px 0 12px;
+  align-items: start;
+}
+.cashPair div {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+}
+.cashPair b {
+  display: block;
+  font-size: clamp(20px, 3vw, 30px);
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+}
+.cashPair span:before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 7px;
+  background: #536ae6;
+}
+.cashPair div + div span:before,
+.bars i + i {
+  background: #e29152;
+}
+.bars {
+  gap: 0;
+  background: repeating-linear-gradient(
+      to top,
+      transparent 0 31px,
+      #ebecef 31px 32px
+    )
+    0 -24px;
+  margin: 12px 0 5px;
+}
+.global .bars button {
+  flex: 1;
+  display: block;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  color: #555969;
+  font-size: 11px;
+  line-height: 24px;
+  border: 0;
+  border-radius: 6px;
+}
+.global .bars button:is(:hover, :focus-visible) {
+  background: #536ae612;
+}
+.bars span {
+  height: 128px;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 3px;
+  border-bottom: 1px solid var(--border);
+}
+.bars i {
+  width: min(25%, 19px);
+  background: #536ae6;
+  border-radius: 4px 4px 0 0;
+}
+.global .cash .net {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  padding: 14px 0 0;
+  margin-top: 14px;
+  background: none;
+  font-size: 15px;
+  text-align: left;
+}
+.net b {
+  text-align: right;
+  color: #253d9f;
+  overflow-wrap: anywhere;
+}
+.global .gjob,
+.global .nativeRow {
+  font-variant-numeric: tabular-nums;
+  padding-block: 14px;
+}
+.global .gjob > span:nth-child(2) {
+  text-align: right;
+  max-width: 48%;
+  overflow-wrap: anywhere;
+}
+.global .gjob > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.global .gjob small.payState {
+  display: table;
+  margin: 4px 0 0 auto;
+  background: #eef0ff;
+  color: #3445a4;
+  font-weight: 600;
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.global .gjob small[data-state="Paid"] {
+  background: #e4f6ed;
+  color: #146344;
+}
+.global .gjob small[data-state="Overdue"] {
+  background: #ffebe8;
+  color: #a52d21;
+}
+.global .gjob small[data-state="Unpaid"] {
+  background: #ffe9d7;
+  color: #874521;
+}
+.global .matchInfo {
+  padding: 12px;
+  background: #f4f6ff;
+  border-radius: 12px;
+  margin: 12px 0;
+  font-size: 14px;
+}
+.matchInfo summary {
+  color: #253d9f;
+  font-weight: 650;
+  cursor: pointer;
+}
+.global .cash [role="alert"] {
+  color: #a52d21;
+}
+.global .desk {
+  min-width: 0;
+}
+@media (max-width: 370px) {
+  .global .dates {
+    flex-wrap: wrap;
+  }
+  .global .dates label {
+    width: 100%;
+  }
+  .dates small {
+    max-width: 100%;
+  }
+  .global .periods button {
+    font-size: 12px;
+  }
+}

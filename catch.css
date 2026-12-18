@@ -1,0 +1,27 @@
+.global .follow .catchWhy {
+  border-block: 1px solid #dce1ed;
+  padding-bottom: 6px;
+}
+.global .follow .catchWhy summary {
+  cursor: pointer;
+  color: #193ea7;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 12px 0;
+}
+.global .follow .catchWhy small {
+  margin-bottom: 5px;
+}
+.global .follow .catchBalance {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #eaf0ff;
+  font-variant-numeric: tabular-nums;
+}
+.global .follow .catchActions button {
+  flex: 1 1 auto;
+}
+.global .follow .catchActions button[aria-pressed="true"] {
+  border-color: #193ea7;
+  background: #eaf0ff;
+}

@@ -37,12 +37,22 @@ const markers = new RegExp(
 // Matching numbers alone cannot distinguish a deposit from a balance due.
 // Permit one equivalent action phrase, keeping all other words in place.
 function factText(text, kind) {
-  const t = text.trim().toLowerCase().replace(/\s+/g, " ").replace(/[.!]+$/, "");
+  const t = text
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/[.!]+$/, "");
   switch (kind) {
     case "Payment":
-      return t.replace(/\b(?:forwarded|sent|transferred|wired|remitted|paid)\b/, "paid");
+      return t.replace(
+        /\b(?:forwarded|sent|transferred|wired|remitted|paid)\b/,
+        "paid",
+      );
     case "Order":
-      return t.replace(/\b(?:placed an order for|commissioned|ordered)\b/, "ordered");
+      return t.replace(
+        /\b(?:placed an order for|commissioned|ordered)\b/,
+        "ordered",
+      );
     case "Booking":
       return t.replace(/\b(?:reserved|scheduled|booked)\b/, "booked");
     case "Sale":
@@ -84,6 +94,8 @@ export function validateSuggestion(s, text, today, x) {
   const draft = interpret(s, x.wording, today);
   if (
     draft.kind !== x.kind ||
+    (draft.kind === "Payment" &&
+      (!draft.value || !draft.customer || draft.question)) ||
     [
       draft.customer,
       draft.description,

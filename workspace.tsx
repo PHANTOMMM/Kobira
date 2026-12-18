@@ -1,3 +1,5 @@
+import {Finance,Badge} from "./Finance.tsx";
+import {report} from "./finance.mjs";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Landing, Brand, Waves } from "./studio";
@@ -91,6 +93,7 @@ function App({cloud=null}) {
     [busy, B] = useState(false),
     [query, Q] = useState(""),
     [date, A] = useState(""),
+    [period,setPeriod]=useState('Weekly'), [rangeStart,setStart]=useState(null), [end,setEnd]=useState(null),
     [tick, T] = useState(0),
     [route, R] = useState(location.hash),
     dialog = useRef(null),
@@ -236,11 +239,11 @@ function App({cloud=null}) {
   if (!s || s.key !== key)
     return (
       <main>
-        {err || "Opening your records…"} <a href="#">Back</a>
+        {err?<div role="alert">{err} <button onClick={()=>location.reload()}>Retry</button></div>:<div role="status"><progress/> Opening your records…</div>} <a href="#">Back</a>
       </main>
     );
   let today = day(new Date(), s.zone),
-    v = view(s, page === "Reports" ? date || today : today),
+    v = view(s,today),
     [work, clients, cta] = presets[s.preset],
     retail = s.preset === "Retail",
     stock = retail || s.tools?.includes("Stock") || s.preset === "Mixed",
@@ -299,13 +302,17 @@ function App({cloud=null}) {
     let ref = recent.current;
     if (
       kind === "Payment" &&
-      /^(she|he|they)$/i.test(x.customer || "") &&
+      (x.contextual || /^(she|he|they)$/i.test(x.customer || "")) &&
       ref?.key === key &&
       ref.rev === s.rev &&
       Date.now() - ref.at < 60000
     ) {
       let previous = v.jobs.find((j) => j.id === ref.id);
-      if (previous) x.customer = name(previous.c);
+      if (previous?.due) {
+        x.customer=undefined;
+        x.recentOrder=previous.id;
+        x.question=`Did you mean ${name(previous.c)} · ${previous.description}? Select the order to confirm.`;
+      }
     }
     if (kind === "Sale" && x.product != null) {
       let p = s.products[x.product];
@@ -435,7 +442,7 @@ function App({cloud=null}) {
       `${name(o.c)} · ${o.description} · ${o.date} · ${f(o.due, o.currency)} due`,
     ]),
     pick = (id) =>
-      edit({ ...choose(v.jobs.find((j) => j.id === id)), allocations: {} }),
+      edit({ ...choose(v.jobs.find((j) => j.id === id)), allocations: {}, question: d.value ? undefined : d.kind === "Payment" ? "How much did you receive?" : undefined }),
     pickProduct = (i) => {
       let p = s.products[i];
       edit({
@@ -470,7 +477,7 @@ function App({cloud=null}) {
         </span>
         <span>
           <b>{f(o.due, o.currency)}</b>
-          <small>{o.returned ? "Returned" : o.due ? "Due" : "Settled"}</small>
+          <Badge order={o} today={today}/>
         </span>
         <ChevronRight />
       </button>
@@ -480,7 +487,7 @@ function App({cloud=null}) {
     return (
       <div className="native">
         <div className="gline">
-          <b>{page === "Reports" ? date : "Money today"}</b>
+          <b>{period} totals</b>
           <small>Owed includes all dates</small>
         </div>
         <div className="moneyKey" aria-hidden="true">
@@ -514,7 +521,9 @@ function App({cloud=null}) {
       </div>
     );
   }
+  const byOrder=new Map(v.jobs.map(o=>[o.id,o])),activeIds=new Set(v.active.map(e=>e.id));
   function event(e) {
+    const linked=byOrder.get(e.order);
     return (
       <button
         key={e.id}
@@ -527,12 +536,12 @@ function App({cloud=null}) {
             {e.kind} · {e.date}
           </small>
         </span>
-        <b>{f(e.amount, e.currency)}</b>
+        <span><b>{f(e.amount, e.currency)}</b>
+        {e.kind!=='Reverse'&&!activeIds.has(e.id)?<small>Reversed</small>:linked&&['Order','Booking','Sale','Payment'].includes(e.kind)&&<Badge order={linked} today={today}/>}</span>
         <ChevronRight />
       </button>
     );
   }
-  function horizon() {
     const cs = Object.keys(v.groups);
     if (!cs.length) cs.push(s.currency);
     const c =
@@ -540,8 +549,12 @@ function App({cloud=null}) {
           ? choice.code
           : cs.includes(s.currency)
             ? s.currency
-            : cs[0],
-      g = v.groups[c] || { due: 0, paid: 0, spent: 0 },
+            : cs[0];
+  const data=report(v,c,period,date||today,rangeStart??today,end??today);
+  const inRange=t=>t>=data.from&&t<=data.to;
+  const chart=<Finance key={[period,c,date,rangeStart,end].join(':')} data={data} period={period} setPeriod={setPeriod} day={date||today} setDay={t=>A(t||today)} from={rangeStart??today} to={end??today} setFrom={setStart} setTo={setEnd} c={c} cs={cs} choose={code=>setChoice({key,code})} f={f} locale={s.locale} inspect={b=>open('Breakdown',{currency:c,from:b.from,to:b.to})}/>;
+  function horizon() {
+    const g = v.groups[c] || { due: 0, paid: 0, spent: 0 },
       money = (n) => f(n, c).slice(4),
       due = money(g.due),
       count = v.jobs.filter((j) => j.currency === c && j.due > 0).length;
@@ -605,13 +618,15 @@ function App({cloud=null}) {
         <>
           <div className="skyline">
             {horizon()}
+            <button className="catchNow" aria-label="Catch up on missed records" onClick={()=>open("Catch")}><Files/><span>Catch up on missed records</span><ChevronRight/></button>
             <small>
               Voice may be processed by your browser’s service. Kobira doesn’t
               store audio.
             </small>
           </div>
           <div className="desk">
-            {moneyPanel(v.groups)}
+            {chart}
+            {!data.error && cs.length>1 && moneyPanel(data.groups)}
             <div className="worklist">
               <div className="gline">
                 <h2>{work}</h2>
@@ -639,7 +654,6 @@ function App({cloud=null}) {
             <h2>Quick actions</h2>
             {button("Record payment", () => open("Payment"))}
             {button("Add expense", () => open("Expense"))}
-            {button("Catch up on missed records", () => open("Catch"))}
             {button("Scan receipt", () => open("Scan"))}
             {stock && button("Record a sale", () => open("Sale"))}
             {button("What if everyone paid?", () => open("Everyone"))}
@@ -708,29 +722,16 @@ function App({cloud=null}) {
     if (page === "Reports")
       return (
         <div>
-          <label>
-            Business date
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => A(e.target.value || today)}
-            />
-          </label>
-          {moneyPanel(v.groups)}
-          {Object.entries(v.groups).map(([c, g]) => (
-            <section key={c}>
-              {row("Sales", f(g.sold, c))}
-              {row("Overdue now", f(g.overdue, c))}
-              {row("Refunds", f(g.refunds, c))}
-            </section>
-          ))}
-          {button("Converted estimate", () =>
-            open("Estimate", { rates: {}, rateDate: date }),
-          )}
-          <h3>Due or booked</h3>
-          {cards(
-            list.filter((o) => o.delivery === date || o.deadline === date),
-          )}
+          {chart}
+          {!data.error&&<>{moneyPanel(data.groups)}
+          {Object.entries(data.groups).map(([code,g])=><section className="reportBlock" key={code}><h3>{code}</h3>
+          {row('Gross sales',f(g.sold,code))}{row('Refunds',f(g.refunds,code))}{row('Overdue now',f(g.overdue,code))}</section>)}
+          {button('Converted estimate',()=>open('Estimate',{rates:{},rateDate:data.to}))}
+          <h3>Due or booked in this period</h3>
+          {list.some(o=>inRange(o.delivery)||inRange(o.deadline))?cards(list.filter(o=>inRange(o.delivery)||inRange(o.deadline))):<p>No deadlines or bookings in this period.</p>}
+          <h3>Transactions · {c}</h3>
+          {v.active.some(e=>e.currency===c&&inRange(e.date))?v.active.filter(e=>e.currency===c&&inRange(e.date)).reverse().map(event):<p>No entries for this currency and period.</p>}
+          </>}
         </div>
       );
     return (
@@ -803,11 +804,11 @@ function App({cloud=null}) {
             )}
           </>
         ) : page === "Records" ? (
-          v.history
+          v.history.some(e=>find(e.label))?v.history
             .slice()
             .reverse()
             .filter((e) => find(e.label))
-            .map(event)
+            .map(event):<p>{query?"No matching records. Try a shorter search.":"No records yet. Add a sale or import receipts with Catch-Up."}</p>
         ) : (
           <>
             {page === "Calendar" ? (
@@ -1106,25 +1107,18 @@ function App({cloud=null}) {
             )}
         </>
       );
-    if (k === "Breakdown")
-      return (
-        <>
-          <h3>Open balances · {code}</h3>
-          {cards(v.jobs.filter((a) => a.currency === code && a.due))}
-          <h3>{page === "Reports" ? date : today}</h3>
-          {v.active
-            .filter(
-              (e) =>
-                e.currency === code &&
-                e.date === (page === "Reports" ? date : today),
-            )
-            .map(event)}
-        </>
-      );
+    if (k === "Breakdown") {
+      const a=d.from||data.from||today,b=d.to||data.to||today;
+      const events=v.active.filter(e=>e.currency===code&&e.date>=a&&e.date<=b);
+      const balances=v.jobs.filter(j=>j.currency===code&&j.due);
+      return <><h3>{code} · {a}{a!==b&&' to '+b}</h3>
+      {events.length?events.map(event):<p>No transactions in this period.</p>}
+      <h3>Open balances · {code}</h3>{balances.length?cards(balances):<p>No outstanding balances.</p>}</>
+    }
     if (k === "Estimate") {
       let result, msg;
       try {
-        result = estimate(v, code, d.rates, d.rateDate);
+        result = estimate({...v,groups:data.groups}, code, d.rates, d.rateDate);
       } catch (e) {
         msg = e.message;
       }
@@ -1135,12 +1129,12 @@ function App({cloud=null}) {
             Converted estimate. Enter your own rates. Each currency subtotal
             rounds half up. Open balances are current.
           </p>
-          {moneyPanel(v.groups)}
+          {moneyPanel(data.groups)}
           {select("Reporting currency", "currency", codes, (c) =>
             edit({ currency: c, rates: {} }),
           )}
           {field("Rate date", "rateDate", "date")}
-          {Object.keys(v.groups)
+          {Object.keys(data.groups)
             .filter((c) => c !== code)
             .map((c) => (
               <label key={c}>
@@ -1190,9 +1184,11 @@ function App({cloud=null}) {
         <>
           {base}
           <h3>Which order?</h3>
+          {k==='Payment'&&<p>{d.question || 'Check the customer and balance below. Pick an order or clarify the name and service before saving.'}</p>}
           {d.suggestion&&<p>Possible name match. Confirm the customer before applying a payment.</p>}{clarify}
           {(k==="Payment"?orderOptions(v.jobs,name,f,true):opts)
             .filter(([id]) => !d.choices?.length || d.choices.includes(id))
+            .sort(([a],[b])=>Number(b===d.recentOrder)-Number(a===d.recentOrder))
             .map(([id, t]) => (
               <button
                 className="outline wide"
@@ -1355,7 +1351,9 @@ function App({cloud=null}) {
           </>
         )}
         {next && facts(next)}
-        {d.question && <p role="alert">{d.question}</p>}
+        {d.question && !(k === "Payment" && next && d.question === "How much did you receive?") && (
+          <p role="alert">{d.question}</p>
+        )}
         {d.text && button("Edit words", () => open("Type", { text: d.text }))}
         {d.ambiguous && check("I checked the currency and amount", "explicit")}
         {entry && (
@@ -1509,7 +1507,11 @@ function App({cloud=null}) {
         )}
         {k === "Payment" && (
           <>
-            {row(name(o.c) + " · " + o.description, f(o.due, o.currency))}
+            <b>{name(o.c)} · {o.description}</b>
+            <details className="matchInfo"><summary>Why this match?</summary>
+            <p>{d.text && (' '+normal(d.text)+' ').includes(' '+normal(name(o.c))+' ')?'Your message names '+name(o.c)+'. ':'Check the selected customer, '+name(o.c)+'. '}
+            {v.jobs.filter(j=>j.c===o.c&&j.due).length===1&&o.due?'This is their only outstanding order. ':'Check the order description and date. '}
+            {o.description} · {o.date} · {f(o.due,o.currency)} outstanding. Confirm receipt separately.</p></details>
             {field("Payment date", "date", "date")}
             {clarify}
             {select("Apply to", "order", opts, pick)}
@@ -1587,7 +1589,8 @@ function App({cloud=null}) {
         )}
         {["Undo", "Correct"].includes(k) && field("Reason", "reason")}
         {["Attach", "Dismiss"].includes(k) && <p>{d.description}</p>}
-        {o && (
+        {o && (k==='Payment'||k==='Settlement')&&<div className="matchInfo" aria-live="polite">{row('Previous balance',f(o.due,o.currency))}{row('Proposed balance',next?f(next.due,o.currency):'Check amount')}</div>}
+        {o && k!=='Payment'&&k!=='Settlement'&& (
           <>{row("Current due · " + o.description, f(o.due, o.currency))}</>
         )}
         {after &&
@@ -1608,7 +1611,7 @@ function App({cloud=null}) {
           }
           onClick={() => save()}
         >
-          Save all
+          {busy ? "Saving records…" : "Save all"}
         </button>
       </>
     );
@@ -1728,7 +1731,7 @@ function App({cloud=null}) {
               </button>
             </div>
             {sheet()}
-            {err && <p role="alert">{err}</p>}
+            {busy && <progress aria-label="Saving records"/>}{err && <p role="alert">{err}</p>}
           </>
         )}
       </dialog>

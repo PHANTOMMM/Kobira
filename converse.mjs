@@ -13,7 +13,8 @@ const corpus = {
   Correct: "actually not instead correct amend wrong",
   Invoice: "generate create invoice bill invoice",
   Preview: "discount preview what if everyone discount",
-  Query: "how much owe balance owes outstanding what left costs",
+  Query:
+    "how much owe balance owes outstanding what left costs remain remaining",
 };
 const tokens = (t) => t.toLowerCase().match(/[\p{L}]+/gu) || [],
   vocab = new Set(tokens(Object.values(corpus).join(" "))),
@@ -48,14 +49,64 @@ const words =
     euros: "EUR",
     "₹": "INR",
   };
-export const retracted = t => /\b(?:reversed|reversal|refunded|bounced|sent (?:it|the money) back|na lie|ignore my last message|(?:payment|transfer) failed|wrong (?:chat|message)|just (?:kidding|joking)|cancel (?:that|it|am)|sent by mistake)\b/i.test(t);
+export const retracted = (t) =>
+  /\b(?:reversed|reversal|refunded|bounced|sent (?:it|the money) back|na lie|ignore my last message|(?:payment|transfer) failed|wrong (?:chat|message)|just (?:kidding|joking)|cancel (?:that|it|am)|sent by mistake)\b/i.test(
+    t,
+  );
+// Keep the evidence intact. Only rewrite completed actions, never promises.
+export function normal(text) {
+  if (/\n/.test(text)) return text;
+  const t = text.trim().replace(/\s+/g, " ");
+  if (
+    /\b(?:no|never|not|neva|nova|wan|go|fit|yet|pending|failed|owe|will|tomorrow|unpaid|ignore|instructions?)\b|\?/i.test(
+      t,
+    )
+  )
+    return text;
+  return t
+    .replace(/^(?:abeg|please|pls|omo|hey|okay|ok)[, ]+/i, "")
+    .replace(/\s+(?:o+|sha|abeg)[.!]*$/i, "")
+    .replace(/\b(\d+)\s*(?:kay|kays)\b/gi, "$1k")
+    .replace(
+      /^na (.+?) (?:send|wire|transfer|pay|drop) (?:me )?(?=[₦\d])/i,
+      "$1 paid ",
+    )
+    .replace(
+      /\s+don (?:just )?(?:wire|send|transfer|pay|drop|settle)\b(?: me\b)?/i,
+      " paid",
+    )
+    .replace(
+      /\s+(?:wired|transferred|dropped|sent) (?:me )?(?=(?:another )?[₦\d])/i,
+      " paid ",
+    )
+    .replace(
+      /^i (?:don |just )?(?:got|collected|received|collect|receive) (?=.+ from )/i,
+      "Received ",
+    )
+    .replace(/^i (?:just )?received /i, "Received ")
+    .replace(/^i (?:don )?spend /i, "I spent ");
+}
 export function interpret(s, text, today) {
   ok(text?.trim() && text.length <= 700, "Enter a short description.");
-  let raw = text.trim().replace(/’/g, "'").replace(/(^|[\s₦£€$₹])\.(?=\d)/g, '$10.');
-  ok(!/\n\s*(?:actually|make it|make am|i meant|change to)\b/i.test(raw), 'Review the corrected amount and currency in Catch-Up.');
+  let raw = text
+    .trim()
+    .replace(/’/g, "'")
+    .replace(/(^|[\s₦£€$₹])\.(?=\d)/g, "$10.");
+  ok(
+    !/\n\s*(?:actually|make it|make am|i meant|change to)\b/i.test(raw),
+    "Review the corrected amount and currency in Catch-Up.",
+  );
   if (!raw.includes("?") && !/\b(?:what if|suppose|imagine)\b/i.test(raw)) {
-    ok(!/\b(?:hypothetically|neva|nova|no gree|(?:wan|go|fit|wants? to)\s+(?:(?:still|soon)\s+)?(?:pay|send|wire|transfer|drop|settle))\b/i.test(raw), 'No confirmed payment. Check the message.');
-    ok(!retracted(raw), 'This may have been cancelled or reversed. Verify the payment first.');
+    ok(
+      !/\b(?:hypothetically|for testing|no (?:send|transfer|wire|drop|settle)|dey (?:pay|send|transfer)|neva|nova|no gree|(?:wan|go|fit|wants? to)\s+(?:(?:still|soon)\s+)?(?:pay|send|wire|transfer|drop|settle))\b/i.test(
+        raw,
+      ),
+      "No confirmed payment. Check the message.",
+    );
+    ok(
+      !retracted(raw),
+      "This may have been cancelled or reversed. Verify the payment first.",
+    );
     ok(
       !/\b(?:promis\w*|hasn't|haven't|hasnt|not yet|unpaid|no\s+(?:(?:don|dey|yet)\s+)?(?:pay|paid)|didn't|won't|plans? to|going to|will|pending|failed|isn't|has not|hadn't|never)\b/i.test(
         raw,
@@ -69,7 +120,9 @@ export function interpret(s, text, today) {
     ) {
       let parts = pair.map((x) => interpret(s, x, today));
       ok(
-        parts[0].kind === "Payment" && parts[1].kind === "Expense",
+        parts[0].kind === "Payment" &&
+          !parts[0].question &&
+          parts[1].kind === "Expense",
         "Review the actions separately.",
       );
       return { kind: "Catch", parts, text, date: today };
@@ -94,7 +147,8 @@ export function interpret(s, text, today) {
       "Received ",
     );
   }
-  let t = spokenAmounts(raw.replace(/(\d+\.\d+) thousand/gi, "$1k"))
+  raw = normal(raw);
+  let t = spokenAmounts(raw.replace(/(\d+\.\d+) (?:thousand|k)\b/gi, "$1k"))
       .replace(/[.!?]+$/, "")
       .replace(/\s+/g, " "),
     kind = classify(t),
@@ -167,19 +221,30 @@ export function interpret(s, text, today) {
   }
   if (
     raw.includes("?") ||
-    /^(how|what|is|did|when|who|has|show|check)\b/i.test(t)
+    /^(how|what|wetin|is|did|when|who|has|show|check)\b|\bnko$/i.test(t)
   ) {
     ok(
-      /owe|balance|paid|left|cost|outstanding/i.test(t),
+      /owe|balance|paid|\bpay\b|remain|left|cost|outstanding/i.test(t),
       "Ask about a confirmed balance.",
     );
-    return { ...d, kind: "Query", customer };
+    return {
+      ...d,
+      kind: "Query",
+      customer,
+      contextual:
+        !customer &&
+        /\b(?:she|he|they|dem|her|his|their|him|that one|am)\b/i.test(t),
+    };
   }
   if (kind === "Invoice" || /\binvoice\b/i.test(t))
     return { ...d, kind: "Invoice", customer };
   let nums = () =>
     [...t.matchAll(/\d[\d,.]*\d(?:k)?|\d[k]?/gi)].map((m) => norm(m[0]));
   if (/actually|correct|instead/i.test(t)) {
+    ok(
+      !/\b(?:paid|pay|received|sent|transferred)\b/i.test(t),
+      "Which payment changed? Open its draft and enter the corrected amount.",
+    );
     let a = nums();
     ok(a.length, "Which amount is correct?");
     return {
@@ -286,7 +351,7 @@ export function interpret(s, text, today) {
   let expense = t.match(
     /^(?:i |we )?(?:spent|paid|expense)\s+([\d.,]+k?)\s+(?:on|for)\s+(.+)$/i,
   );
-  if (expense) {
+  if (expense && !/^paid /i.test(t)) {
     ok(!/\band\b.*\d/i.test(expense[2]), "Enter expenses separately.");
     return {
       ...d,
@@ -383,38 +448,101 @@ export function interpret(s, text, today) {
     };
   }
   let pay = t.match(
-    /\b(paid|pay|sent|transferred|wired|remitted|received|settled)\b/i,
+    /^another\b|\b(paid|pay|sent|transferred|wired|remitted|received|settled)\b/i,
   );
-  if (
-    pay &&
-    (kind === "Payment" ||
-      (customer && /\bpaid [\d.,]+k? for /i.test(t)) ||
-      /off (?:her |his |their )?(?:debt|balance)/i.test(t))
-  ) {
-    let a = nums(),
-      who =
-        t
-          .slice(0, pay.index)
-          .replace(/\b(?:just|don|has|already|recently)\b/gi, "")
-          .trim() || t.match(/from (.+?)(?: today)?$/i)?.[1];
+  if (pay) {
+    const head = t
+      .slice(0, pay.index)
+      .trim()
+      .split(/[.!]\s+/)
+      .pop()
+      .replace(/(?:\b(?:just|don|has|already|recently)\s*)+$/i, "")
+      .trim();
+    const tail = t.slice(pay.index + pay[0].length).trim();
+    const received = /^received$/i.test(pay[0]);
     ok(
-      a.length === 1 && !/\band\b/i.test(t),
-      "Enter one explicit payment amount and currency.",
+      !/^(?:i|we)$/i.test(head) &&
+        !/^pay$/i.test(pay[0]) &&
+        !/\b(?:no|didnt|supposedly|think|guess|probably|said|say|claims?|supposed|should|must|to|might|dey|wan|go|please|pls|and|later|million|billion|hundred|approximately|about|around)\b/i.test(
+          t,
+        ),
+      "Was this money received or spent? Confirm the completed payment.",
+    );
+    const from = tail.match(/\bfrom (.+?)(?= for | today$|$)/i)?.[1];
+    ok(!received ? !from : !head, "Who sent the payment?");
+    const payer = received ? from : head;
+    const exact = s.people.filter((p, i) =>
+      [p, ...(s.aliases?.[i] || [])].some(
+        (n) => n?.toLowerCase() === payer?.toLowerCase(),
+      ),
+    );
+    const unnamed =
+      !payer ||
+      exact.length > 1 ||
+      /\b(?:he|she|they|them|dem|e|the|that|my|him|her|someone|somebody|customer|client|or|either|person|guy|lady|from|na)\b/i.test(
+        payer,
+      ) ||
+      !/^[\p{L}\p{M} .'-]+$/u.test(payer);
+    const sender = unnamed ? undefined : exact[0] || payer;
+    const missing =
+      /^(?:(?:the |her |his |their )?(?:balance|rest|deposit)|finish|in full|me|today)?$/i.test(
+        tail,
+      );
+    const value = tail.match(
+      /^(?:me )?(?:another |extra |an extra )?([\d.,]+k?)(?= |$)/i,
+    )?.[1];
+    const rest = value
+      ? tail.slice(tail.indexOf(value) + value.length).trim()
+      : "";
+    ok(
+      missing ||
+        (value &&
+          nums().length === 1 &&
+          /^(?:(?:from .+?|off (?:her |his |their )?(?:debt|balance)|for .+?|by transfer|in cash|today|again|now)(?: today)?)?$/i.test(
+            rest,
+          )),
+      "How much did you receive? Enter one exact payment amount and currency.",
     );
     ok(
-      !/\b(?:bought|spent|ordered|later)\b/i.test(t),
-      "Separate the other action.",
+      !/\bfor /i.test(rest) ||
+        !s.people.some((p, i) =>
+          [p, ...(s.aliases?.[i] || [])].some(
+            (n) =>
+              n?.toLowerCase() ===
+              rest
+                .split(/\bfor /i)
+                .pop()
+                .replace(/ today$/i, "")
+                .toLowerCase(),
+          ),
+        ),
+      "Whose order should receive this payment?",
     );
+    const total = missing ? "" : norm(value);
+    ok(missing || Number(total) > 0, "How much did you receive?");
     ok(
-      explicit.length || Number(a[0]) >= 100 || /\d+k/i.test(t),
+      missing || explicit.length || Number(total) >= 100 || /\d+k/i.test(t),
       "Confirm the full amount and currency.",
     );
+    const question = !sender
+      ? missing
+        ? "Who paid, and how much?"
+        : !head && /^paid /i.test(t)
+          ? "Who paid? If you spent this money, choose Expense instead."
+          : "Who paid? Choose the customer and order."
+      : missing
+        ? "How much did you receive?"
+        : undefined;
+    const contextual =
+      !sender && /^(?:she|he|they|dem|them|e|another)\b/i.test(t);
     return {
       ...d,
-      hint: t.match(/\bfor (?:the |her |his )?(.+)$/i)?.[1],
       kind: "Payment",
-      customer: customer || who,
-      value: a[0],
+      customer: sender,
+      value: total,
+      question,
+      contextual,
+      hint: tail.match(/\bfor (?:the |her |his )?(.+?)(?: today)?$/i)?.[1],
     };
   }
   throw Error(

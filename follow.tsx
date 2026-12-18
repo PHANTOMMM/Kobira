@@ -2,8 +2,8 @@ import { createWorker } from "tesseract.js";
 import { useState, useRef, useEffect } from "react";
 import { readSource } from "./imports.mjs";
 import { reconstruct } from "./threads.mjs";
-import { view, apply, amount, fmt, readBook } from "./global.mjs";
-import { propose, reconcile } from "./inbox.mjs";
+import { view, amount, fmt } from "./global.mjs";
+import { propose, reconcile, reviewBatch } from "./inbox.mjs";
 async function scan(file) {
   if (
     !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
@@ -54,23 +54,22 @@ async function scan(file) {
     if (url) URL.revokeObjectURL(url);
   }
 }
-export { DiscountReview, Reminder } from './Reminder';
+export { DiscountReview, Reminder } from "./Reminder";
 export function CatchUp({ s, d, close, save, busy }) {
   let [text, X] = useState(""),
     [src, F] = useState([]),
-    [rows, R] = useState(
+    [rawRows, R] = useState(() =>
       d.parts
         ? reconcile(
             s,
             d.parts.map((x, i) => ({
               ...x,
-              sources: [{ name: "Conversation " + (i + 1) }],
+              sources: x.sources || [{ name: "Conversation " + (i + 1) }],
             })),
           )
         : null,
     ),
     [msg, M] = useState(""),
-    [approved, A] = useState(false),
     chain = useRef(Promise.resolve()),
     v = view(s, d.date),
     money = (n, c) => fmt(n, c, s.locale);
@@ -104,12 +103,12 @@ export function CatchUp({ s, d, close, save, busy }) {
         id: crypto.randomUUID(),
         image: true,
         audio,
-        state: audio ? 'Voice note' : 'Reading…',
+        state: audio ? "Voice note" : "Reading…",
         file,
       };
     });
     F([...src, ...added]);
-    added.filter(x=>x.state==='Reading…').forEach(read);
+    added.filter((x) => x.state === "Reading…").forEach(read);
   }
   const [checking, setChecking] = useState(false),
     [page, setPage] = useState(0);
@@ -148,19 +147,43 @@ export function CatchUp({ s, d, close, save, busy }) {
     }
   }, []);
   function edit(i, fields) {
-    A(false);
-    R(rows.map((x, j) => (i === j ? { ...x, ...fields } : x)));
+    const changed = [
+      "value",
+      "date",
+      "order",
+      "currency",
+      "description",
+      "skip",
+      "kind",
+      "ambiguous",
+    ].some((k) => k in fields);
+    R(
+      rawRows.map((row, j) => {
+        const dependent =
+          row.order &&
+          (row.order === rawRows[i].order || row.order === fields.order);
+        const x = changed && dependent ? { ...row, approved: false } : row;
+        if (i !== j) return x;
+        return {
+          ...x,
+          approved: false,
+          ...(changed
+            ? { received: false, separate: false, edited: true }
+            : {}),
+          ...fields,
+        };
+      }),
+    );
   }
-  if (!rows)
+  if (!rawRows)
     return (
       <section className="follow">
         <p>
           Paste a conversation or add up to five files. Use WhatsApp TXT or ZIP,
           PDF, DOCX, CSV, photos or voice notes. Dates use day/month/year. Check
           amounts and dates before approval. Voice notes download an English
-          model from Kobira on first use (about 65 MB). Files are read
-          on this device. Only reviewed source names, notes and references are
-          saved.
+          model from Kobira on first use (about 65 MB). Files are read on this
+          device. Only reviewed source names, notes and references are saved.
         </p>
         <label>
           Messages
@@ -209,16 +232,46 @@ export function CatchUp({ s, d, close, save, busy }) {
               {x.document ? "Local import" : x.image ? "Local OCR" : "Pasted"} ·{" "}
               {x.state} {x.reason}
             </small>
-            {x.audio && ['Voice note','Waiting for Wi-Fi','Failed'].includes(x.state) && <>
-              <p>Transcription may download about 65 MB. Audio stays on this device. Keep this window open and resume manually when ready.</p>
-              <button onClick={()=>read(x)}>{x.state === 'Failed' ? 'Retry' : 'Transcribe now'}</button>
-              {x.state==='Voice note' && <button onClick={()=>update(x.id,{state:'Waiting for Wi-Fi'})}>Wait for Wi-Fi</button>}
-              <button onClick={()=>update(x.id,{state:'Ready',text:'',file:null,reason:''})}>Enter manually</button>
-            </>}
+            {x.audio &&
+              ["Voice note", "Waiting for Wi-Fi", "Failed"].includes(
+                x.state,
+              ) && (
+                <>
+                  <p>
+                    Transcription may download about 65 MB. Audio stays on this
+                    device. Keep this window open and resume manually when
+                    ready.
+                  </p>
+                  <button onClick={() => read(x)}>
+                    {x.state === "Failed" ? "Retry" : "Transcribe now"}
+                  </button>
+                  {x.state === "Voice note" && (
+                    <button
+                      onClick={() =>
+                        update(x.id, { state: "Waiting for Wi-Fi" })
+                      }
+                    >
+                      Wait for Wi-Fi
+                    </button>
+                  )}
+                  <button
+                    onClick={() =>
+                      update(x.id, {
+                        state: "Ready",
+                        text: "",
+                        file: null,
+                        reason: "",
+                      })
+                    }
+                  >
+                    Enter manually
+                  </button>
+                </>
+              )}
             {!x.audio && x.state === "Failed" && (
               <button onClick={() => read(x)}>Retry</button>
             )}
-            {x.state==='Ready' && (
+            {x.state === "Ready" && (
               <label>
                 Check text
                 <textarea
@@ -256,19 +309,23 @@ export function CatchUp({ s, d, close, save, busy }) {
         <button onClick={close}>Cancel</button>
       </section>
     );
-  let items = rows.filter((x) => !x.skip),
-    { incoming, ...cleanDraft } = d,
-    draft = { ...cleanDraft, items, confirmed: true },
-    after,
-    warning;
-  try {
-    after = view(apply(s, draft), d.date);
-  } catch (e) {
-    warning = e.message;
+  const { rows, after, warning, draft } = reviewBatch(s, d, rawRows);
+  const items = rows.filter((x) => !x.skip);
+  function batchTotal(c, kind) {
+    const n = items
+      .filter((x) => x.currency === c && x.kind === kind)
+      .reduce((sum, x) => sum + x.units, 0);
+    return Number.isSafeInteger(n) && n <= 900000000000000
+      ? money(n, c)
+      : "Split this batch";
   }
+  const approved = items.length > 0 && items.every((x) => x.approved);
   return (
     <section className="follow">
-      <p>Check each item. A screenshot is not bank verification.</p>
+      <p>
+        Check each item. A screenshot is not bank verification. Screenshot
+        evidence is not verified. Check your account before approving a payment.
+      </p>
       {rows.length > 30 && (
         <p>
           Review up to 30 entries per save. Split longer batches by editing
@@ -287,19 +344,139 @@ export function CatchUp({ s, d, close, save, busy }) {
       )}
       {rows.slice(page * 30, page * 30 + 30).map((x, offset) => {
         const i = page * 30 + offset;
+        const job = v.jobs.find((j) => j.id === x.order);
+        const canApprove =
+          x.units > 0 &&
+          x.date &&
+          !x.ambiguous &&
+          (x.kind !== "Payment" || (x.received && x.proposed != null)) &&
+          (x.kind === "Attach" ||
+            x.separate ||
+            !(x.matches?.length || x.related?.length));
         let set = (fields) => edit(i, fields);
         return (
           <article className="reviewItem" key={i}>
-            <strong>{x.status}</strong>
+            <strong>
+              {x.skip && x.kind !== "Evidence"
+                ? "Rejected"
+                : x.approved
+                  ? "Approved · Not saved"
+                  : x.status}
+            </strong>
             <small>{x.sources.map((t) => t.name).join(" + ")}</small>
-            {x.conflict && !x.skip && <div>
-              <p>Reference {x.ref} appears on both a payment and a cost. Is it the same transaction?</p>
-              {x.paymentRow!=null && !rows[x.paymentRow].skip && rows[x.paymentRow].currency===x.currency && rows[x.paymentRow].value===x.value && <button onClick={()=>{
-                A(false);
-                R(rows.map((r,j)=> j===x.paymentRow ? {...r,received:false,sources:[...r.sources,...x.sources],status:'Both documents linked. Verify the payment.'} : j===i ? {...r,kind:'Evidence',skip:true,status:'Kept as proof, not a cost'} : r));
-              }}>Keep as proof of payment</button>}
-              <button onClick={()=>set({skip:true})}>Leave this entry out</button>
-            </div>}
+            {x.grouped && (
+              <small>
+                Possible duplicate · Grouped as one entry from{" "}
+                {x.sources.length} sources. Check for separate transactions.
+              </small>
+            )}
+            {x.kind === "Payment" && !x.skip && (
+              <>
+                <details className="catchWhy">
+                  <summary>Why this match?</summary>
+                  <small>
+                    {x.edited
+                      ? "Edited in review. Recheck against the source."
+                      : x.reason}
+                  </small>
+                  {x.customer && (
+                    <small>Customer in proposal: {x.customer}</small>
+                  )}
+                  {job && (
+                    <small>
+                      Selected order: {s.people[job.c]} · {job.description} ·{" "}
+                      {job.currency}
+                    </small>
+                  )}
+                  <small>
+                    {x.units != null
+                      ? money(x.units, x.currency)
+                      : "Check amount"}{" "}
+                    · {x.date || "Date needed"}
+                    {x.ref && ` · Reference ${x.ref}`}
+                  </small>
+                  {job && job.currency !== x.currency && (
+                    <small>
+                      Currency mismatch. Check the source before changing
+                      currency.
+                    </small>
+                  )}
+                </details>
+                {x.previous != null && (
+                  <div className="catchBalance">
+                    <small>
+                      Previous balance: {money(x.previous, x.currency)}
+                    </small>
+                    <strong>
+                      Proposed balance:{" "}
+                      {x.proposed == null
+                        ? "Check amount or currency"
+                        : money(x.proposed, x.currency)}
+                    </strong>
+                  </div>
+                )}
+              </>
+            )}
+            {!x.skip && x.related?.length > 0 && (
+              <small>
+                Possible duplicate in this batch:{" "}
+                {x.related.map((n) => rows[n].sources[0].name).join(", ")}
+              </small>
+            )}
+            {!x.skip &&
+              x.matches?.map((id) => {
+                const e = v.active.find((t) => t.id === id);
+                return (
+                  <small key={id}>
+                    Possible duplicate in records: {e.kind} · {e.label} ·{" "}
+                    {e.date} · {money(e.amount, e.currency)}
+                  </small>
+                );
+              })}
+            {x.conflict && !x.skip && (
+              <div>
+                <p>
+                  Reference {x.ref} appears on both a payment and a cost. Is it
+                  the same transaction?
+                </p>
+                {x.paymentRow != null &&
+                  !rows[x.paymentRow].skip &&
+                  rows[x.paymentRow].currency === x.currency &&
+                  rows[x.paymentRow].units === x.units && (
+                    <button
+                      onClick={() => {
+                        R(
+                          rawRows
+                            .map((r) => ({ ...r, approved: false }))
+                            .map((r, j) =>
+                              j === x.paymentRow
+                                ? {
+                                    ...r,
+                                    received: false,
+                                    sources: [...r.sources, ...x.sources],
+                                    status:
+                                      "Both documents linked. Verify the payment.",
+                                  }
+                                : j === i
+                                  ? {
+                                      ...r,
+                                      kind: "Evidence",
+                                      skip: true,
+                                      status: "Kept as proof, not a cost",
+                                    }
+                                  : r,
+                            ),
+                        );
+                      }}
+                    >
+                      Keep as proof of payment
+                    </button>
+                  )}
+                <button onClick={() => set({ skip: true })}>
+                  Leave this entry out
+                </button>
+              </div>
+            )}
             {x.kind === "Evidence" ? (
               <p>Not posted. Edit the source or enter it manually.</p>
             ) : (
@@ -322,9 +499,6 @@ export function CatchUp({ s, d, close, save, busy }) {
                           onChange={(e) =>
                             set({
                               order: e.target.value,
-                              currency: v.jobs.find(
-                                (j) => j.id === e.target.value,
-                              )?.currency,
                               received: false,
                             })
                           }
@@ -334,7 +508,8 @@ export function CatchUp({ s, d, close, save, busy }) {
                             .filter((j) => j.due)
                             .map((j) => (
                               <option key={j.id} value={j.id}>
-                                {s.people[j.c]} · {j.description}
+                                {s.people[j.c]} · {j.description} ·{" "}
+                                {money(j.due, j.currency)}
                               </option>
                             ))}
                         </select>
@@ -420,6 +595,12 @@ export function CatchUp({ s, d, close, save, busy }) {
                     {x.kind !== "Payment" &&
                       x.matches?.map((id) => {
                         let e = v.expenses.find((t) => t.id === id);
+                        if (
+                          !e ||
+                          e.amount !== x.units ||
+                          e.currency !== x.currency
+                        )
+                          return null;
                         return (
                           <div key={id}>
                             <small>
@@ -438,8 +619,9 @@ export function CatchUp({ s, d, close, save, busy }) {
                           </div>
                         );
                       })}
-                    {(x.conflict || x.matches?.length > 0 ||
-                      warning?.includes("duplicate")) && (
+                    {(x.conflict ||
+                      x.matches?.length > 0 ||
+                      x.related?.length > 0) && (
                       <button
                         onClick={() =>
                           set({
@@ -453,6 +635,29 @@ export function CatchUp({ s, d, close, save, busy }) {
                           : "Record separately"}
                       </button>
                     )}
+                    <div className="gline catchActions">
+                      <button
+                        onClick={(e) => {
+                          set({ approved: false });
+                          e.currentTarget
+                            .closest("article")
+                            .querySelector("select, input:not([type=checkbox])")
+                            ?.focus();
+                        }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        disabled={!canApprove}
+                        aria-pressed={!!x.approved}
+                        onClick={() => set({ approved: !x.approved })}
+                      >
+                        {x.approved ? "Undo approval" : "Approve item"}
+                      </button>
+                      <button onClick={() => set({ skip: true })}>
+                        Reject
+                      </button>
+                    </div>
                   </>
                 )}
               </>
@@ -474,6 +679,10 @@ export function CatchUp({ s, d, close, save, busy }) {
                 {money(after.groups[c]?.[k] || 0, c)}
               </small>
             ))}
+            <small>
+              Batch payments: {batchTotal(c, "Payment")} · Batch expenses:{" "}
+              {batchTotal(c, "Expense")}
+            </small>
             {items
               .filter(
                 (x) =>
@@ -491,13 +700,16 @@ export function CatchUp({ s, d, close, save, busy }) {
         <input
           type="checkbox"
           checked={approved}
-          onChange={() => A(!approved)}
+          disabled={!after || !!warning}
+          onChange={() =>
+            R(rawRows.map((x) => ({ ...x, approved: !x.skip && !approved })))
+          }
         />
         Approve selected items
       </label>
       <button
         className="primary wide"
-        disabled={busy || !approved || !after}
+        disabled={busy || !approved || !after || !!warning}
         onClick={() => save(null, draft)}
       >
         Save reviewed items
@@ -506,7 +718,6 @@ export function CatchUp({ s, d, close, save, busy }) {
         <button
           onClick={() => {
             R(null);
-            A(false);
           }}
         >
           Edit sources
