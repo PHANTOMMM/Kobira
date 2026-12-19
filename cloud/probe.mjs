@@ -2,21 +2,17 @@ import assert from "node:assert/strict";
 const ref = "uwyffutwnujutjndbpmo",
   base = `https://${ref}.supabase.co`,
   origin = "https://kobira.vercel.app";
-const response = await fetch(
-  `https://api.supabase.com/v1/projects/${ref}/api-keys?reveal=false`,
-  {
-    headers: {
-      authorization: "Bearer " + process.env.KOBIRA_BACKEND_ACCESS_TOKEN,
-    },
-  },
-);
+const response = await fetch(origin + '/');
 assert(response.ok);
-const keys = await response.json();
-const apikey = keys.find((k) => k.type === "publishable").api_key;
+const keys = new Set((await response.text()).match(/sb_publishable_[a-zA-Z0-9_-]+/g));
+assert.equal(keys.size,1);
+const [apikey]=keys;
 const config = await fetch(base + "/auth/v1/settings", { headers: { apikey } });
 console.log("Public auth capabilities:", config.status);
+assert(config.ok);
 if (config.ok) {
   const x = await config.json();
+  assert(x.external.google && x.external.email && !x.mailer_autoconfirm);
   console.log({
     google: x.external.google,
     email: x.external.email,

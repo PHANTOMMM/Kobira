@@ -1,19 +1,29 @@
 import {useState} from 'react';
 import {view, fmt} from './global.mjs';
-import {reminder} from './inbox.mjs';
 import {link} from './threads.mjs';
-import {checkReminder} from './reminder-check.mjs';
+import {checkReminder, personalReminder as reminder} from './reminder-check.mjs';
 export function DiscountReview({ o, p, locale }) {
   const confirmed = fmt(o.due, o.currency, locale);
   return (
     <div aria-live="polite">
       <p>Confirmed due: <strong>{confirmed}</strong></p>
-      {p && <p>If discounted (not saved): <strong>{fmt(p.due, o.currency, locale)}</strong></p>}
+      {p && <p>Shadow Mode · If discounted (not saved): <strong>{fmt(p.due, o.currency, locale)}</strong></p>}
       <p>Reminders still use {confirmed}. This preview does not change the order.</p>
     </div>
   );
 }
 export function Reminder({ s, o, load, close }) {
+  const job = view(s).jobs.find(j => j.id === o?.id);
+  if (!job?.due) return (
+    <section className="follow">
+      <p role="alert">Balance settled or unavailable. Nothing shared.</p>
+      <button onClick={close}>Close</button>
+    </section>
+  );
+  return <ReminderDraft key={JSON.stringify([s.key, job.id])} s={s} o={job} load={load} close={close} />;
+}
+
+function ReminderDraft({ s, o, load, close }) {
   let [tone, T] = useState("Friendly"),
     [phone, setPhone] = useState(""),
     [book, B] = useState(s),
@@ -24,7 +34,7 @@ export function Reminder({ s, o, load, close }) {
     try {
       let fresh = await load();
       const checked = checkReminder(
-        { book, fresh, id: o.id, text, phone, tone, channel: copy },
+        { book, fresh, id: o.id, text, phone, tone, channel: copy, personal: true },
         (m: string) => window.confirm(m),
         (current: string) => {
           X(current);
@@ -55,11 +65,11 @@ export function Reminder({ s, o, load, close }) {
   const job = view(book).jobs.find(j => j.id === o.id);
   return (
     <section className="follow">
-      <small>
+      {!blocked && <small>
         {book.people[job.c]} · {job.description} · Current balance:{" "}
         {fmt(job.due, job.currency, book.locale)}{" "}
         {job.deadline && " · " + job.deadline}
-      </small>
+      </small>}
       {!blocked && (
         <>
           <p>Shadow Mode discounts are not saved. This draft uses the confirmed balance.</p>
@@ -86,7 +96,7 @@ export function Reminder({ s, o, load, close }) {
             />
           </label>
           <label>International WhatsApp number
-            <input type="tel" autoComplete="off" placeholder="+234…" value={phone} onChange={e=>setPhone(e.target.value)}/>
+            <input type="tel" autoComplete="off" placeholder="+ country code and number" value={phone} onChange={e=>setPhone(e.target.value)}/>
           </label>
           <p>
             Confirm the number before opening WhatsApp. Nothing is sent automatically.

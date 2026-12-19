@@ -1,3 +1,4 @@
+import { sessionChanged } from "./session.mjs";
 import { useEffect, useState } from "react";
 import { backup, view, fmt, readBook, apply } from "./global.mjs";
 import { cache, drain } from "./outbox.mjs";
@@ -161,7 +162,7 @@ export function Account({ defaults, App }) {
   useEffect(() => {
     function changed(e) {
       if (e.key === 'kobira-session-ended' ||
-          (hosted && e.key === 'kobira-verified-session' && !e.newValue)) {
+          (hosted && sessionChanged(e))) {
         document.getElementById('root')?.setAttribute('hidden', '');
         location.reload();
       }

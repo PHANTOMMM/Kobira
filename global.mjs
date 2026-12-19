@@ -1,27 +1,7 @@
 import { day, requireThat as ok, report } from "./ledger.mjs";
 import { business } from "./orders.mjs";
-export const precision = {
-    USD: 2,
-    GBP: 2,
-    EUR: 2,
-    NGN: 2,
-    GHS: 2,
-    KES: 2,
-    ZAR: 2,
-    CAD: 2,
-    AUD: 2,
-    INR: 2,
-    JPY: 0,
-    KWD: 3,
-    BHD: 3,
-    CHF: 2,
-    BRL: 2,
-    AED: 2,
-    SGD: 2,
-    CNY: 2,
-    MXN: 2,
-  },
-  codes = Object.keys(precision);
+import {precision,codes} from './currencies.mjs';
+export {precision,codes};
 function digits(c) {
   ok(codes.includes(c), "Check currency.");
   return precision[c];
@@ -34,8 +14,10 @@ function safe(n) {
   return n;
 }
 export function amount(v, c, locale = "en-US") {
+  return scaledAmount(v, c, locale, digits(c));
+}
+function scaledAmount(v,c,locale,p) {
   let t = String(v ?? "").trim(),
-    p = digits(c),
     parts = new Intl.NumberFormat(locale).formatToParts(12345.6),
     sep = parts.find((a) => a.type === "decimal")?.value,
     group = parts.find((a) => a.type === "group")?.value;
@@ -955,7 +937,7 @@ export function readBook(key, change) {
 }
 export function preview(o, val, percent = false) {
   let discount = percent
-    ? Number((BigInt(o.amount) * BigInt(amount(val, "USD")) + 5000n) / 10000n)
+    ? Number((BigInt(o.amount) * BigInt(scaledAmount(val, "percent", "en", 2)) + 5000n) / 10000n)
     : amount(val, o.currency);
   ok(
     discount > 0 && discount <= o.due,

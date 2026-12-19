@@ -21,14 +21,14 @@ for (const [currency, expected] of [['JPY', '120'], ['KWD', '0,120'], ['EUR', '1
   test(`${currency} invoice respects currency precision and German locale`, () => {
     const o = { id: 'precision', c: 0, date: '2025-02-01', description: 'Fabric', currency, amount: 120, paid: 0, due: 120 };
     const html = renderToStaticMarkup(createElement(Invoice, { s: { ...s, locale: 'de-DE' }, o }));
-    assert.ok(html.includes(`Total: ${currency} ${expected}<`));
-    assert.ok(html.includes(`Balance due: ${currency} ${expected}<`));
+    assert.ok(html.includes(`Total <span>${currency} ${expected}</span>`));
+    assert.ok(html.includes(`Balance due <span>${currency} ${expected}</span>`));
   });
 }
 for (const kind of ['Order', 'Sale']) {
   test(`${kind} print shows actual quantity and partial credit`, () => {
     const o = { id: 'QA15:0', c: 0, date: '2025-02-01', description: 'Fabric', kind, quantity: '2.5', currency: 'CAD', amount: 12550, paid: 5045, due: 7505 };
     const html = renderToStaticMarkup(createElement(Invoice, { s, o }));
-    for (const line of ['Fabric × 2.5', 'Total: CAD 125.50', 'Confirmed credits: CAD 50.45', 'Balance due: CAD 75.05']) assert.ok(html.includes(line), line);
+    for (const line of ['<td>Fabric</td><td>2.5</td><td>CAD 125.50</td>', 'Total <span>CAD 125.50</span>', 'Confirmed credits <span>CAD 50.45</span>', 'Balance due <span>CAD 75.05</span>']) assert.ok(html.includes(line), line);
   });
 }

@@ -55,7 +55,7 @@ import {
 const presets = {
   "Client work": ["Projects", "Clients", "Start project"],
   Bookings: ["Calendar", "Clients", "Book appointment"],
-  Retail: ["Sales", "Stock", "Record sale"],
+  Retail: ["Sales", "Stock", "Record a sale"],
   "Custom orders": ["Orders", "Clients", "New order"],
   Mixed: ["Work", "Customers", "New work"],
   "Something else": ["Work", "Clients", "New work"],
@@ -67,14 +67,14 @@ function download(t, name) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 3000);
 }
+import { suggestedCurrency } from './region.mjs';
 const uid = () => crypto.randomUUID(),
   defaults = (key: string) => {
     const { timeZone = "UTC", locale = "en-US" } = Intl.DateTimeFormat().resolvedOptions();
-    const nigeria = timeZone === "Africa/Lagos" || new Intl.Locale(locale).region === "NG";
-    const currency = key === "v3:personal" && nigeria ? "NGN" : "USD";
+    const currency = key === "v3:personal" ? suggestedCurrency() : "NGN";
     return {
       ...migrate(business(key, "Untitled", "Services", currency, timeZone, locale)),
-      accepted: ["USD", "GBP", "NGN", "EUR"],
+      accepted: [...new Set([currency, "USD", "GBP", "NGN", "EUR"])],
       voice: locale,
     };
   };
@@ -243,6 +243,7 @@ function App({cloud=null}) {
     [work, clients, cta] = presets[s.preset],
     retail = s.preset === "Retail",
     stock = retail || s.tools?.includes("Stock") || s.preset === "Mixed",
+    primaryKind = retail ? "Sale" : s.preset === "Bookings" ? "Booking" : "Order",
     nav = ["Today", work, clients, "More"],
     flags = alerts(s, today),
     k = d?.kind,
@@ -469,6 +470,7 @@ function App({cloud=null}) {
           <b className="jobtitle">{o.description}</b>
           <small>
             {name(o.c)} · {o.delivery || o.date} {o.time} {o.time && o.zone}
+            {o.deadline && ` · Payment due ${o.deadline}`}
           </small>
         </span>
         <span>
@@ -518,6 +520,25 @@ function App({cloud=null}) {
     );
   }
   const byOrder=new Map(v.jobs.map(o=>[o.id,o])),activeIds=new Set(v.active.map(e=>e.id));
+  const byId = new Map(v.history.map(e => [e.id, e]));
+  const reversals = new Map(v.history.filter(e => e.kind === "Reverse").map(e => [e.target, e]));
+  const replacements = new Map(v.history.filter(e => e.kind !== "Reverse" && reversals.has(e.target) && byId.get(e.target)?.kind === e.kind).map(e => [e.target, e]));
+  function records() {
+    const corrections = page === "Correction history";
+    const rows = v.history.filter(e => {
+      const reversal = reversals.get(e.id);
+      if (corrections && !reversal && e.kind !== "Reverse" && !replacements.has(e.target)) return false;
+      const linked = byOrder.get(e.order);
+      return [e.label, e.kind, e.date, e.reason, reversal?.reason, linked?.description,
+        s.people[e.c ?? linked?.c], f(e.amount, e.currency)].join(" ").toLowerCase().includes(query.trim().toLowerCase());
+    }).reverse();
+    const other = corrections ? "All records" : "Correction history";
+    return <>
+      {button(other, () => go(corrections ? "Records" : other))}
+      <p>{corrections ? "Originals, reversals and replacements are kept together in your records." : "Open an entry to review or correct it."}</p>
+      {rows.length ? rows.map(event) : <p>{query ? "No matching records. Try a shorter search." : corrections ? "No corrections yet." : "No records yet. Confirm your first entry to see it here."}</p>}
+    </>;
+  }
   function event(e) {
     const linked=byOrder.get(e.order);
     return (
@@ -529,7 +550,9 @@ function App({cloud=null}) {
         <span>
           {e.label}
           <small>
-            {e.kind} · {e.date}
+            {e.kind === "Reverse" ? "Reversal" : e.kind} · {e.date}
+            {linked && ` · ${name(linked.c)}`}
+            {e.reason && ` · ${e.reason}`}
           </small>
         </span>
         <span><b>{f(e.amount, e.currency)}</b>
@@ -611,6 +634,10 @@ function App({cloud=null}) {
         <>
           <div className="skyline">
             {horizon()}
+            <button className="catchNow" onClick={() => open(primaryKind)}>
+              <Plus/><span>{cta}</span><ChevronRight/>
+            </button>
+            <button className="catchNow" onClick={() => go("Records")}><Files/><span>Records &amp; corrections</span><ChevronRight/></button>
             <button className="catchNow" aria-label="Catch up on missed records" onClick={()=>open("Catch")}><Files/><span>Catch up on missed records</span><ChevronRight/></button>
             <small>
               Voice may be processed by your browser’s service. Kobira doesn’t
@@ -622,33 +649,29 @@ function App({cloud=null}) {
             {data.groups && Object.keys(data.groups).length>1 && moneyPanel(data.groups)}
             <div className="worklist">
               <div className="gline">
-                <h2>{work}</h2>
-                {button(cta, () =>
-                  open(
-                    retail
-                      ? "Sale"
-                      : s.preset === "Bookings"
-                        ? "Booking"
-                        : "Order",
-                  ),
-                )}
+                <h2>{s.preset === "Something else" && typeof s.custom === "string" && s.custom.trim() || work}</h2>
+                {button("View all", () => go(work))}
               </div>
               {list.length ? (
                 cards(list.slice(0, 5))
               ) : (
                 <p>
-                  Start with a client, a booking or an expense. Nothing posts
-                  until you confirm.
+                  {retail && !s.products.length ? "Add a product before recording your first sale." : `Your confirmed ${work === "Calendar" ? "appointments" : work.toLowerCase()} will appear here.`}
                 </p>
               )}
             </div>
           </div>
           <div className="gside">
             <h2>Quick actions</h2>
+            {s.preset === "Bookings" && button("View calendar", () => go("Calendar"))}
+            {s.preset === "Custom orders" && button("View deadlines", () => go("Calendar"))}
+            {!retail && button("Add client", () => open("Client"))}
+            {s.preset === "Mixed" && button("Book appointment", () => open("Booking"))}
             {button("Record payment", () => open("Payment"))}
             {button("Add expense", () => open("Expense"))}
             {button("Scan receipt", () => open("Scan"))}
-            {stock && button("Record a sale", () => open("Sale"))}
+            {stock && !retail && button("Record a sale", () => open("Sale"))}
+            {stock && button("Add product", () => open("Product"))}
             {button("What if everyone paid?", () => open("Everyone"))}
             <h2 className="pulseTitle">
               <Activity /> Pulse
@@ -718,7 +741,7 @@ function App({cloud=null}) {
           {chart}
           {!data.error&&<>{moneyPanel(data.groups)}
           {Object.entries(data.groups).map(([code,g])=><section className="reportBlock" key={code}><h3>{code}</h3>
-          {row('Gross sales',f(g.sold,code))}{row('Refunds',f(g.refunds,code))}{row('Overdue now',f(g.overdue,code))}</section>)}
+          {(stock || g.sold > 0) && row('Gross sales',f(g.sold,code))}{row('Refunds',f(g.refunds,code))}{row('Overdue now',f(g.overdue,code))}</section>)}
           {button('Converted estimate',()=>open('Estimate',{rates:{},rateDate:data.to}))}
           <h3>Due or booked in this period</h3>
           {list.some(o=>inRange(o.delivery)||inRange(o.deadline))?cards(list.filter(o=>inRange(o.delivery)||inRange(o.deadline))):<p>No deadlines or bookings in this period.</p>}
@@ -727,6 +750,13 @@ function App({cloud=null}) {
           </>}
         </div>
       );
+    const calendar = page === "Calendar";
+    const matches = list.filter(o => (!calendar || o.delivery || o.deadline) &&
+      find(o.description + " " + name(o.c)));
+    if (calendar) {
+      const when = o => (o.delivery || o.deadline) + (o.time || "");
+      matches.sort((a, b) => when(a).localeCompare(when(b)));
+    }
     return (
       <div>
         <input
@@ -796,30 +826,19 @@ function App({cloud=null}) {
                 ),
             )}
           </>
-        ) : page === "Records" ? (
-          v.history.some(e=>find(e.label))?v.history
-            .slice()
-            .reverse()
-            .filter((e) => find(e.label))
-            .map(event):<p>{query?"No matching records. Try a shorter search.":"No records yet. Add a sale or import receipts with Catch-Up."}</p>
+        ) : page === "Records" || page === "Correction history" ? (
+          records()
         ) : (
           <>
-            {page === "Calendar" ? (
+            {calendar && s.preset !== "Custom orders" ? (
               button("Book appointment", () => open("Booking"))
-            ) : page === "Invoices" ? (
+            ) : page === "Invoices" && list.length ? (
               <p>Open a record to preview its invoice.</p>
             ) : (
-              button(cta, () => open(retail ? "Sale" : "Order"))
+              button(cta, () => open(primaryKind))
             )}
-            {cards(
-              (page === "Calendar"
-                ? list
-                    .filter((o) => o.delivery)
-                    .sort((a, b) =>
-                      (a.delivery + a.time).localeCompare(b.delivery + b.time),
-                    )
-                : list
-              ).filter((o) => find(o.description + " " + name(o.c))),
+            {matches.length ? cards(matches) : (
+              <p>{query ? "No matching records." : calendar ? "No scheduled work or payment deadlines yet." : "No confirmed work yet."}</p>
             )}
           </>
         )}
@@ -837,7 +856,7 @@ function App({cloud=null}) {
           {d.wording && <p>On-device suggestion: {d.wording}</p>}
         </blockquote>
       );
-    const clarify=k==='Payment'&&d.text&&<div><label>Follow up<input value={d.replyText||''} maxLength={120} placeholder="The wedding dress, or make it 35k" onChange={e=>edit({replyText:e.target.value})}/></label>{button('Update draft',()=>{try{const next=correctPayment(d,v.jobs,name,s.aliases); if(next===null) close(); else edit(next)}catch(e){E(e.message)}})}</div>;
+    const clarify=k==='Payment'&&d.text&&<div><label>Follow up<input value={d.replyText||''} maxLength={120} placeholder="Try: I meant Ada, or make it 150" onChange={e=>edit({replyText:e.target.value})}/></label>{button('Update draft',()=>{try{const next=correctPayment(d,v.jobs,name,s.aliases); if(next===null) close(); else edit(next)}catch(e){E(e.message)}})}</div>;
     const backupInput = (
       <label>
         Restore an exported backup into an empty business
@@ -998,7 +1017,7 @@ function App({cloud=null}) {
         <>
           <label>
             <span className="sheetPrompt">What happened?</span>
-            <textarea placeholder="Try: Ada paid 15k for her dress"
+            <textarea placeholder={`Try: Ada paid ${s.currency} 150`}
               maxLength={700}
               value={d.text || ""}
               onChange={(e) => edit({ text: e.target.value })}
@@ -1033,6 +1052,8 @@ function App({cloud=null}) {
           </div>
         </>
       );
+    if (k === "Sale" && !s.products.length)
+      return <><p>Add your first product and its opening stock, then record the sale.</p>{button("Add product", () => open("Product"))}</>;
     if (k === "Manual")
       return (
         <div className="menuGrid">
@@ -1069,16 +1090,22 @@ function App({cloud=null}) {
             ))}
             {source.date} · {source.actor || "Legacy"} · {source.at}
           </p>
-          <small>
-            {source.id} {source.reason}{" "}
-            {source.doc && JSON.stringify(source.doc)}
-          </small>
+          <div>
+            {source.reason && <p>Reason: {source.reason}</p>}
+            {source.id && <details><summary>Record ID</summary>{source.id}</details>}
+            {typeof source.doc === "string" && source.doc && <p>Document reference: {source.doc}</p>}
+          </div>
           {source.rate && (
             <p>
               {source.rate} {source.direction} · {source.source} ·{" "}
               {source.rounding}
             </p>
           )}
+          {(source.kind === "Reverse" || replacements.has(source.target)) &&
+            button("View original", () => open("Source", {target: source.target}))}
+          {reversals.has(source.id) && <p>Reversed: {reversals.get(source.id).reason}</p>}
+          {replacements.has(source.kind === "Reverse" ? source.target : source.id) &&
+            button("View replacement", () => open("Source", {target: replacements.get(source.kind === "Reverse" ? source.target : source.id).id}))}
           {source.order &&
             button("Open Replay", () =>
               replay(v.jobs.find((a) => a.id === source.order)),
@@ -1176,8 +1203,8 @@ function App({cloud=null}) {
       return (
         <>
           {base}
-          <h3>Which order?</h3>
-          {k==='Payment'&&<p>{d.question || 'Check the customer and balance below. Pick an order or clarify the name and service before saving.'}</p>}
+          <h3>Choose a record</h3>
+          {k==='Payment'&&<p>{d.question || 'Check the name and balance before applying the payment.'}</p>}
           {d.suggestion&&<p>Possible name match. Confirm the customer before applying a payment.</p>}{clarify}
           {(k==="Payment"?orderOptions(v.jobs,name,f,true):opts)
             .filter(([id]) => !d.choices?.length || d.choices.includes(id))
@@ -1191,7 +1218,10 @@ function App({cloud=null}) {
                 {t}
               </button>
             ))}
-          {!opts.length && <p>No confirmed work yet.</p>}
+          {(!opts.length || (k === "Payment" && !v.jobs.some(j => j.due > 0))) && <>
+            <p>{opts.length ? "All balances are paid." : "Create a record before applying a payment. You can include a deposit."}</p>
+            {button(cta, () => open(primaryKind))}
+          </>}
         </>
       );
     if (k === "Invoice")
@@ -1233,8 +1263,7 @@ function App({cloud=null}) {
           </p>
           {facts(o)}
           <small>
-            Costs reduce contribution, not client debt. Payments are seller
-            records, not bank verification.
+            Costs reduce contribution, not the balance due. Recorded payments are not bank verification.
           </small>
           {k === "Replay" && (
             <div className="menuGrid">
@@ -1265,7 +1294,7 @@ function App({cloud=null}) {
                   }),
                 )}
               {!o.delivered &&
-                button("Hand over", () => open("Deliver", choose(o)))}
+                button(o.kind === "Sale" ? "Hand over" : "Mark complete", () => open("Deliver", choose(o)))}
               {o.kind === "Sale" &&
                 o.delivered &&
                 !o.returned &&
@@ -1503,7 +1532,7 @@ function App({cloud=null}) {
             <b>{name(o.c)} · {o.description}</b>
             <details className="matchInfo"><summary>Why this match?</summary>
             <p>{d.text && (' '+normal(d.text)+' ').includes(' '+normal(name(o.c))+' ')?'Your message names '+name(o.c)+'. ':'Check the selected customer, '+name(o.c)+'. '}
-            {v.jobs.filter(j=>j.c===o.c&&j.due).length===1&&o.due?'This is their only outstanding order. ':'Check the order description and date. '}
+            {v.jobs.filter(j=>j.c===o.c&&j.due).length===1&&o.due?'This is their only outstanding balance. ':'Check the description and date. '}
             {o.description} · {o.date} · {f(o.due,o.currency)} outstanding. Confirm receipt separately.</p></details>
             {field("Payment date", "date", "date")}
             {clarify}
@@ -1704,7 +1733,9 @@ function App({cloud=null}) {
                   Catch: "Catch up",
                   Reminder: "Prepare reminder",
                   Type: "What happened?",
-                  Order: "Review project",
+                  Order: s.preset === "Client work" ? "Review project" : s.preset === "Custom orders" ? "Review order" : "Review work",
+                  Source: "Record details",
+                  Correct: "Correct entry",
                   Booking: "Appointment",
                   Sale: "Review sale",
                   Everyone: "Preview",

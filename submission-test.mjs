@@ -10,7 +10,7 @@ let b = await chromium.launch({
   ctx = await b.newContext({ viewport: { width: 360, height: 820 } }),
   p = await ctx.newPage();
 p.setDefaultTimeout(4500);
-let url = "file://" + process.cwd() + "/Kobira-3.html",
+let url = process.env.KOBIRA_URL || "file://" + process.cwd() + "/Kobira-3.html",
   dialog = p.locator("dialog"),
   click = (t) => p.getByText(t, { exact: true }).first().click(),
   close = () => dialog.getByLabel("Close", { exact: true }).click(),

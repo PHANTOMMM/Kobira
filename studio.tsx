@@ -103,10 +103,13 @@ const chapters = [
     "Preview what a discount would do to the balance, then close it without changing your books.",
   ],
 ];
+import { suggestedCurrency } from './region.mjs';
 function Example() {
+  const {locale,timeZone}=Intl.DateTimeFormat().resolvedOptions();
+  const currency=suggestedCurrency();
   let [show, toggle] = useState(false),
     [note, set] = useState(
-      "Ada ordered a logo for USD 800. She paid USD 300 today.",
+      `Ada ordered a package for ${currency} 800. She paid ${currency} 300 today.`,
     ),
     [due, D] = useState(""),
     [error, E] = useState("");
@@ -114,14 +117,14 @@ function Example() {
     if (show) return toggle(false);
     try {
       const book = migrate(
-          business("example", "Example", "Services", "USD", "UTC", "en-US"),
+          business("example", "Example", "Services", currency, timeZone, locale),
         ),
         x = interpret(book, note, new Date().toISOString().slice(0, 10));
       if (x.kind !== "Order" || x.ambiguous || !x.deposit || x.costs.length)
         throw Error();
       let n = amount(x.value, x.currency) - amount(x.deposit, x.currency);
       if (n < 0) throw Error();
-      D(fmt(n, x.currency, "en-US"));
+      D(fmt(n, x.currency, locale));
       toggle(true);
     } catch {
       E("Try a single order with a total and deposit.");

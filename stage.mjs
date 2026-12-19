@@ -18,7 +18,8 @@ if (
   )
 )
   throw Error("Unsafe or missing build");
-fs.writeFileSync(out + "/index.html", html);
+import {splitScanner} from "./ocr-assets.mjs";
+fs.writeFileSync(out + "/index.html", splitScanner(html,out));
 for (let n of ["manifest.webmanifest", "sw.js"])
   fs.copyFileSync(n, out + "/" + n);
 for (let n of ["pdf.min.mjs", "pdf.worker.min.mjs"])

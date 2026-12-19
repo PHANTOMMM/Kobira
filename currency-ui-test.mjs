@@ -2,11 +2,16 @@ import chrome from '@sparticuz/chromium';
 import {chromium} from 'playwright-core';
 import assert from 'node:assert/strict';
 const url=process.env.KOBIRA_URL || `file://${process.cwd()}/Kobira-3.html`;
-for(const [locale,timezoneId,expected] of [['en-US','Africa/Lagos','NGN'],['en-NG','UTC','NGN'],['en-US','America/New_York','USD']]){
+for(const [locale,timezoneId,expected] of [['en-US','Africa/Lagos','NGN'],['en-NG','UTC','NGN'],['en-US','America/New_York','USD'],['en-CA','America/Toronto','CAD']]){
  const browser=await chromium.launch({executablePath:await chrome.executablePath(),args:chrome.args});
  try {
   const p=await browser.newPage({locale,timezoneId,viewport:{width:320,height:800}});
   p.setDefaultTimeout(6000);
+  await p.goto(url);
+  await p.getByText('See balance',{exact:true}).first().click();
+  await p.locator('.sampleDue').waitFor();
+  await p.getByText('Edit note',{exact:true}).first().click();
+  assert.equal((await p.getByLabel('Example order and deposit').inputValue()).split(' for ')[1]?.split(' ')[0],expected,locale+' '+timezoneId);
   await p.goto(url+'#my');
   const preferred=p.getByLabel('Preferred currency');
   assert.equal(await preferred.inputValue(),expected,locale+' '+timezoneId);

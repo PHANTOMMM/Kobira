@@ -1,3 +1,4 @@
+import { scannerData } from "./scanner.mjs";
 import { useState, useEffect, useRef } from "react";
 import { createWorker } from "tesseract.js";
 import { amount, major, fmt, codes } from "./global.mjs";
@@ -37,7 +38,7 @@ export function Receipt({ s, events, onDraft, close }) {
       bitmap.close();
       let image = URL.createObjectURL(file);
       I(image);
-      let [worker, core, lang] = window.ocr;
+      let [worker, core, lang] = await scannerData();
       url = URL.createObjectURL(
         new Blob(
           [

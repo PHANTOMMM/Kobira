@@ -86,7 +86,7 @@ try {
   await dialog.getByText(/Did you mean Sarah/).waitFor();
   assert.equal(await dialog.getByText('Save all').count(),0);
   await close();
-  await p.locator('.catchNow').click();
+  await p.getByRole('button',{name:'Catch up on missed records'}).click();
   await dialog.getByLabel('Messages', {exact:true}).fill('Sarah don pay 30k');
   await click('Add message');
   await click('Review items');

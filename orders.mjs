@@ -1,5 +1,6 @@
 import {report,requireThat as ok,day,valid} from './ledger.mjs';
-export const currencies=['NGN','USD','GBP','EUR','GHS','KES','ZAR'];
+import {codes as currencies} from './currencies.mjs';
+export {currencies};
 export function business(key,name,type,currency,zone,locale){ok(currencies.includes(currency)&&name.trim()&&zone&&locale,'Check the business details.');new Intl.DateTimeFormat(locale,{timeZone:zone});return {key,name:name.trim(),type,currency,zone,locale,people:[],products:[],events:[],journal:[],rev:0}}
 export const scope=(s,key)=>({key,currency:'NGN',type:'Products',zone:'Africa/Lagos',locale:'en-NG',journal:[],...s});
 export const moneyFor=s=>n=>Number.isSafeInteger(n)?new Intl.NumberFormat(s.locale,{style:'currency',currency:s.currency,minimumFractionDigits:n%100?2:0}).format(n/100):'Check amount';

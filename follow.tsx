@@ -1,3 +1,4 @@
+import { scannerData } from "./scanner.mjs";
 import { createWorker } from "tesseract.js";
 import { useState, useRef, useEffect } from "react";
 import { readSource } from "./imports.mjs";
@@ -25,7 +26,7 @@ async function scan(file) {
   if (size > 12000000) throw Error("Image exceeds 12 megapixels.");
   let url, w;
   try {
-    let [worker, core, lang] = window.ocr;
+    let [worker, core, lang] = await scannerData();
     url = URL.createObjectURL(
       new Blob(
         [

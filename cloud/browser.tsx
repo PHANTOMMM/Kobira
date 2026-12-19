@@ -48,11 +48,27 @@ export async function cloudRequest(body) {
   });
 }
 export async function endSession() {
-  await client?.signOut({ scope: "local" });
+  const result = await client?.signOut({ scope: "local" });
+  if (result?.error) throw Error("Sign-out incomplete. Reconnect and try again.");
+}
+async function signOutHere() {
+  const scope = (await client?.getSession())?.data.session?.user.id;
+  if (scope) {
+    const sessions = await cloudRequest({action:'sessions',scope});
+    if (sessions.ok) {
+      const {current} = await sessions.json();
+      if (!current) throw Error('Missing device');
+      const revoked = await cloudRequest({action:'revoke',scope,device:current});
+      if (!revoked.ok || !(await revoked.json()).ok) throw Error('Not revoked');
+    } else if (sessions.status !== 401) throw Error('Unavailable');
+  }
+  await endSession();
+  location.reload();
 }
 export function SignIn() {
   const [message, set] = useState(""),
     [busy, B] = useState(false),
+    [recover, R] = useState(false),
     [providers, P] = useState(null),
     [signed, S] = useState(false);
   useEffect(() => {
@@ -73,7 +89,7 @@ export function SignIn() {
       let { error } = email
         ? await client.signInWithOtp({
             email,
-            options: { emailRedirectTo: redirectTo },
+            options: { emailRedirectTo: redirectTo, shouldCreateUser: !recover },
           })
         : await client.signInWithOAuth({
             provider: "google",
@@ -106,7 +122,7 @@ export function SignIn() {
                   "Sign out? Pending changes will not sync until you sign back in to this account.",
                 )
               )
-                endSession().then(() => location.reload());
+                signOutHere().catch(() => set('Sign-out incomplete. Reconnect and try again before sharing this device.'));
             }}
           >
             Sign out on this device
@@ -136,9 +152,11 @@ export function SignIn() {
               maxLength={254}
             />
           </label>
-          <button disabled={busy}>Email me a sign-in link</button>
+          <button disabled={busy}>{recover ? 'Send recovery link' : 'Email me a sign-in link'}</button>
+          <button type="button" disabled={busy} onClick={() => {R(!recover); set('')}}>{recover ? 'Back to sign in' : 'Recover account'}</button>
+          {recover && <small>Use your existing email and open the link in this browser. If you joined with Google, choose the same Google account above.</small>}
           <small>
-            Email links are limited during testing. If no link arrives, continue as a guest. Guest records stay on this device.
+            Email delivery is limited. If no link arrives, check spam or continue as a guest. Guest records stay on this device.
           </small>
         </form>
       )}

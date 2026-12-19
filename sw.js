@@ -1,4 +1,4 @@
-const shell = "kobira-shell-inbox-3",
+const shell = "kobira-shell-inbox-4",
   incoming = new Map();
 self.addEventListener("message", (e) => {
   let id = e.data?.take;
@@ -61,7 +61,10 @@ self.addEventListener("install", (e) =>
     })(),
   ),
 );
-self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener("activate", (e) => e.waitUntil((async () => {
+  for(const name of await caches.keys()) if(name.startsWith('kobira-shell-inbox-') && name!==shell) await caches.delete(name);
+  await self.clients.claim();
+})()));
 self.addEventListener("fetch", (e) => {
   let u = new URL(e.request.url);
   if (
@@ -79,6 +82,11 @@ self.addEventListener("fetch", (e) => {
     !u.search
   )
     e.respondWith(
-      fetch(e.request).catch(async () => (await caches.open(shell)).match("/")),
+      fetch(e.request).then(async response => {
+        if(response.ok && !response.redirected && response.headers.get('content-type')?.includes('text/html')) {
+          try { await (await caches.open(shell)).put('/',response.clone()); } catch {}
+        }
+        return response;
+      }).catch(async () => (await caches.open(shell)).match("/")),
     );
 });
