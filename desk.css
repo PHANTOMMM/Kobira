@@ -674,3 +674,6 @@ body:has(.global) {
   }
   @media (prefers-reduced-motion:reduce) { .global dialog.sheet[open] { animation:none; } }
 }
+.demoNotice{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-block:1px solid currentColor;padding:12px 0;margin:0 0 18px;font-size:14px}
+.demoNotice small{display:block;margin-top:4px;font-size:13px}
+.demoNotice button{border:1px solid currentColor;border-radius:22px;padding:9px 16px;min-height:44px;font-weight:600}

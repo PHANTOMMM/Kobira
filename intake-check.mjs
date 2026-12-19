@@ -27,7 +27,7 @@ try {
   p.setDefaultTimeout(9500);
   p.on("pageerror", (e) => console.log(e.message.slice(0, 100)));
   await p.goto("https://kobira.vercel.app/");
-  await click("Try demo");
+  await p.locator('a[href="#Service"]').first().click();
   await click("Type");
   await p
     .locator("textarea")

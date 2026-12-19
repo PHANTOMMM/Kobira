@@ -202,7 +202,7 @@ export function Landing() {
             <a className="primary" href="#new">
               Start clean <ArrowRight />
             </a>
-            <a href="#Service">Try demo</a>
+            <a href="#demo">Try demo</a>
           </div>
         </section>
         <div className="vista">

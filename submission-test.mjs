@@ -42,7 +42,7 @@ try {
   await p
     .getByText("Continue as guest", { exact: true })
     .waitFor({ timeout: 4000 });
-  await click("Try demo");
+  await p.locator('a[href="#Service"]').first().click();
   await say(
     "Sarah ordered a wedding dress for 150k. She paid 80k today. I spent 25k on fabric.",
   );

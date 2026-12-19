@@ -18,6 +18,7 @@ for(const [locale,timezoneId,expected] of [['en-US','Africa/Lagos','NGN'],['en-N
   await p.getByLabel('Business name',{exact:true}).fill('Orbit');
   await preferred.selectOption('GBP');
   await p.getByText('Save settings',{exact:true}).click();
+  await p.locator('dialog').waitFor({state:'hidden'});
   const summary=p.getByLabel('Summary currency'),chart=p.getByLabel('Chart currency');
   assert.equal(await summary.inputValue(),'GBP');
   assert.ok(await chart.isVisible(),'empty chart has currency picker');

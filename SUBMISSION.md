@@ -1,31 +1,64 @@
-# Kobira submission build, December 14, 2026
+# Kobira | Engineering and evaluation notes
 
-Local candidate only. No live credentials, cloud tenant, billing, production deployment or real customer migration. Existing main baseline c73df99. Source manifest in CHANGES.txt in the archive. For a guest demonstration use the included standalone build in a browser with IndexedDB. Browser storage is tied to its origin, so do not assume a downloaded file can access website data. The previous website has not been replaced. Keep manual exports private.
+[Open the interactive demo](https://kobira.vercel.app/#demo) · [Judge walkthrough](README.md#try-it-without-an-account)
 
-## Release gates
-1. Guest and demo accessible without provider. Sign-in prompt gated on backend availability, not evidence of provider health. No live first-save prompt test.
-2. Managed OIDC adapter implemented, not connected. Disabled, invalid callback and cross-origin cases tested. Real Google, verified email link, expiry, provider rate limits, recovery, account linking and unfinished form return not verified. Do not promise them.
-3. Guest reload, separate fictional workspace and fresh profile checks passed. Guest records are accessible to anyone using that browser profile. Account sessions never import them automatically.
-4. Local SQLite exact import retry and disjoint merge tests passed. Original retained. A disjoint merge remaps indexes and checks totals; shared history, name collisions and legacy merges are blocked, not resolved. No interrupted live upload test. Use empty accounts for legacy books.
-5. Simulated response loss after a genuine database commit, repeat operation, scope checks and revision conflict passed. Full authorized book pulls, not incremental cursors. No remote cloud test.
-6. SQLite snapshots on write. Preview of 70,000 did not alter 40,000; restoring returned 70,000 and kept the pre-restore 40,000 snapshot. Manual restore in a fresh profile passed on rerun after one click timeout. Same-database snapshots are not disaster recovery. No seven-day retention job or separate protected storage. Receipts and snapshots grow with use.
-7. Clean persistent Chromium profile read USD 500 after A's USD 50 payment against USD 550. Other owner did not receive these records. Test sessions issued directly to local server, not real provider or physical phones. Revoke tested. Profile caches are not encrypted by the app.
-8. Browser sync requests blocked, local queue persisted, restart online drained it. A competing edit stopped replay; explicit archive and reload showed USD 480. Archived work requires manual re-entry. Real service worker registration timed out, direct browser loopback was refused. Handler-only test used actual browser Cache Storage and checked shell bytes. No verified offline cold launch. Signed-in workspace needs an online session check after restart.
-9. Local parser and model unavailable path tested, including Pidgin, negations, yesterday, ambiguous customers and combined payment/expense. No live on-device model available or remote fallback enabled. Browser speech recognition may use its own service.
-10. Local OCR of generated test images, invalid image, retry and remove passed. Up to five images. Originals are temporary, not archived. Reviewed names, notes, references and record details may contain private information. No bank verification. Use one update per message, review uncertain OCR manually.
-11. Sarah: message and transfer image combined, fabric linked, nothing posted before approval. Retrying the same approved operation left 40,000 due and 25,000 cost. Discount preview 25,000 due; another SQLite session still read 40,000. Re-pasting documents is not the same as retrying an operation. Check duplicate warnings. No persistent unfinished Inbox or dedicated batch history browser.
-12. Reminder prepared at 40,000. Settlement in another tab blocked stale copy. Native phone sharing and delivery not tested.
+## Why this workflow
 
-## Reproduction
-Node 22.22.2 (node:sqlite experimental warning), npm ci, node build.mjs. Run node with each listed .mjs filename below. These passed locally, not all in one uninterrupted run:
+An order can arrive as a message, the payment as a screenshot and the cost as a receipt. Treating every file as a transaction double-counts money. Kobira lets an owner review the source, match it to an order and decide whether it changes the balance.
 
+## Architecture
+
+```mermaid
+flowchart TD
+  A[Typed note, conversation or file] --> B[Local extraction and interpretation]
+  B --> C{Clear evidence?}
+  C -->|No| D[Clarify or edit]
+  D --> B
+  C -->|Yes| E[Review draft]
+  E -->|Owner confirms| F[Validate ledger operation]
+  F --> G[(IndexedDB)]
+  G --> H[Balances, stock, reports and invoices]
+  G -->|Signed-in queue only| I[Authenticated sync function]
+  I --> J[(Owner-scoped Postgres versions)]
 ```
-for t in global-test follow-test access-test continuity-test service-test extras-test conversation-test language-test trust test verify journey focus-test docs-test recovery design-test receipt-test browser-global submission-test devices-test; do node "$t.mjs" || exit 1; done
-node shell-test.mjs --handlers
-```
-Full `node shell-test.mjs` remains an open gate. The screenshots are mobile Chromium viewports. The local service test uses a private Unix socket. Browser sync tests route requests to the actual handler with isolated test credentials. Test artifacts contain fictional data only.
 
-## Required before release
-Use one persistent Node process behind a same-origin HTTPS reverse proxy with private SQLite storage, encrypted backups and an approved retention policy. Run node service.mjs from the built project with private KOBIRA_DB, KOBIRA_SOCKET and KOBIRA_ORIGIN (canonical HTTPS origin, no trailing slash). Proxy only to this socket, not the source tree. Enforce request limits, login throttling, TLS and log redaction at the proxy. This is not a stateless static deployment. Keep OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_GOOGLE and OIDC_EMAIL server-side. Configure a managed OIDC application with Google and verified passwordless email connections, the connection parameter, PKCE and /callback; disable email-string auto-linking. Single process keeps login challenges in memory. Confirm provider support, origin, private storage, session isolation, backup restore, rate limits and physical phones in staging before launch. Do not put credentials in the HTML or in chat. No vendor payment API, coupons, staff roles or bank webhooks are in scope.
+| Layer | Responsibility |
+| --- | --- |
+| `studio.tsx`, `workspace.tsx`, `demo.mjs` | React interface, routing and isolated sample data. `#demo` creates `v3:demo` once. Reset checks the revision and replaces just that key in one transaction. Guest migration reads `v3:personal`, not the sample. |
+| `imports.mjs`, `follow.tsx`, `inbox.mjs`, `threads.mjs` | Extract file or message content, suggest matches and flag potential duplicates for review. |
+| `global.mjs`, `finance.mjs`, `currencies.mjs` | Validate writes, derive active events and calculate currency-specific balances and date-filtered cash flow. |
+| `account.tsx`, `outbox.mjs`, `cloud/browser.tsx` | Optional authentication, explicit guest import, queued edits, retry and conflict handling. |
+| `cloud/edge.mjs`, `cloud/sync.mjs`, `cloud/*.sql` | Verify identity and session, scope requests, validate changes and store versions. `service.mjs` and `vault.mjs` are a separate local test path. |
+| `sw.js`, `stage.mjs`, `ocr-assets.mjs` | Cache the hosted shell and package additional tools. The scanner downloads on first use and is checked before caching. |
 
-Security checks: access.mjs access (origin, provider, session), vault.mjs Vault.execute (bound SQL, owner, revision, receipt, snapshot), global.mjs apply/view (validation, amounts), follow.tsx scan (type, size, dimensions), service.mjs listen (allowlisted responses). See access-test, service-test, continuity-test, follow-test and submission-test. Not a security audit.
+## AI usage and credits
+
+**In the product.** `converse.mjs` and `threads.mjs` use local parsing and matching rules. `language.mjs` can ask a supported on-device language model for a constrained paraphrase. The model cannot post ledger entries. An independent check compares evidence and amounts; unclear wording should be clarified or entered manually. A question or Shadow Mode calculation should not create a transaction. No hosted LLM key is required for the demo.
+
+Tesseract.js extracts text from images. PDF.js reads PDF content. The hosted voice-file path uses Transformers.js and the quantized Xenova Whisper Tiny English model in browser WebAssembly. Live dictation is different: browser speech recognition may use an external service. Review all extracted text, especially names, dates, slang and decimals.
+
+**During development.** PHANTOM directed the product. Jay (Hermes Agent with OpenAI Codex) assisted with implementation, debugging, test design, simulated owner reviews and documentation. React, esbuild, Lucide, DM Sans, IndexedDB, Playwright, Chromium, Supabase and Vercel support the build, storage, testing or delivery. Demo data is fictional. Simulated reviews are not customer interviews or evidence of adoption.
+
+## Financial checks
+
+Amounts are stored in integer minor units with currency-specific precision. An order is not a receipt. Costs reduce cash flow, not customer debt. A correction reverses an earlier entry rather than counting both. Retrying the same operation must not add another payment.
+
+For the initial rolling week, the naira book has **188,000 received**, **35,000 spent** and **153,000 net cash flow**. This is not a profit calculation. Outstanding balances total 167,000, including 20,000 overdue. The separate dollar order is 120 less 70 received. `demo-test.mjs` checks these relationships across a year boundary and leap day, inventory, rejected overpayment, replay and a non-posting discount preview.
+
+## Simulated owner checks
+
+Three AI reviewers took different roles. Two concurrent browser sessions were blocked by resource limits, so the tailor and boutique paths were rerun sequentially in `demo-ui-test.mjs`. These are functional checks, not interviews.
+
+| Role | Try it | Expected result |
+| --- | --- | --- |
+| Tailor | Type `Sarah sent 13457`, review, then save | Nothing posts on review. Sarah's balance falls from NGN 70,000 to 56,543. |
+| Boutique | Type `Ada bought 2 Hair bands paid 6000`, select **Handed over now**, confirm and save | Stock falls from 14 to 12. Reset restores 14. Payment alone does not mean delivery. |
+| Designer | Select USD, open Amira in Work and review the invoice | USD 120 agreed, 70 credited, 50 due. The dashboard filters by currency, but Work still lists jobs across currencies. |
+
+## Deployment and limits
+
+- A Git push is not a deployment. The hosted build uses `node build.mjs --cloud`, then `node stage.mjs` with the required model assets. Publish only the resulting static release directory. Never publish the working tree, credentials or private archives. Backend deployment is separate.
+- Local storage is not a private vault. Anyone using the same unlocked browser profile can see local records. Storage can be evicted. Reset does not revoke external shares. Use a separate profile on shared devices.
+- Offline use requires prior setup. First-time model downloads need connectivity. Speech and optional AI vary by browser, language and device. Name matches and duplicate suggestions can be wrong.
+- A Google handoff is not a completed login. Public email delivery and recovery, two physical phones syncing end to end, and scheduled restoration of populated production archives are not established by the automated demo checks. A successful test restore is not a disaster recovery guarantee.
+- A reminder opens a draft, not proof of delivery. The ledger records owner-approved amounts, not bank-verified funds. This is not an audited accounting system.

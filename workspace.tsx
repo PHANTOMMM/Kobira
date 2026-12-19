@@ -3,6 +3,7 @@ import {report} from "./finance.mjs";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Landing, Brand, Waves } from "./studio";
+import {demoKey,seedDemo} from './demo.mjs';
 import { day, demo } from "./ledger.mjs";
 import { business } from "./orders.mjs";
 import {
@@ -96,7 +97,7 @@ function App({cloud=null}) {
     speech = useRef(null),
     generation = useRef(0);
   const key =
-      route === "#Service"
+      route === "#demo" ? demoKey : route === "#Service"
         ? "v3:studio"
         : route === "#Today"
           ? "v3:store"
@@ -159,12 +160,12 @@ function App({cloud=null}) {
   useEffect(() => {
     let id = ++generation.current;
     if(cloud){S(cloud.book);A(day(new Date(),cloud.book.zone));return}
-    if (!["#Today", "#Service", "#my", "#new"].includes(route)) {
+    if (!["#demo", "#Today", "#Service", "#my", "#new"].includes(route)) {
       document.getElementById(route.slice(1))?.scrollIntoView();
       return;
     }
     (async () => {
-      let saved = await readBook(key),
+      let saved = key === demoKey ? await readBook(demoKey, cur => cur ?? seedDemo()) : await readBook(key),
         legacy = !saved && personal ? await readBook("personal") : null;
       if (generation.current !== id) return;
       let b = saved || defaults(key);
@@ -230,7 +231,7 @@ function App({cloud=null}) {
   }
   useEffect(()=>{if(!cloud&&personal&&s?.key===key&&!d&&route==='#my'&&s.name){let incoming=takeShare();if(incoming)open('Catch',{incoming})}},[d,s,route]);
   if(route==='#account'&&!cloud)return <Account defaults={defaults} App={App}/>;
-  if (!cloud&&!["#Today", "#Service", "#new", "#my"].includes(route))
+  if (!cloud&&!["#demo", "#Today", "#Service", "#new", "#my"].includes(route))
     return <Landing />;
   if (!s || s.key !== key)
     return (
@@ -1708,6 +1709,20 @@ function App({cloud=null}) {
             a backup.
           </small>
         )}
+        {key===demoKey&&!cloud&&<aside className="demoNotice">
+          <span><strong>Fictional demo</strong> · Saved in this browser only
+          {page==='Today'&&<small>Try Type → “How much does Sarah owe?”</small>}</span>
+          <button type="button" onClick={async()=>{
+            if(!window.confirm('Reset this demo? Your demo edits will be replaced with fresh sample records. Guest and account records will not change.'))return;
+            try {
+              await readBook(demoKey,cur=>{
+                if(cur?.rev!==s.rev)throw Error('Demo changed in another tab. Reload before resetting.');
+                const fresh=seedDemo();fresh.rev=Math.max(fresh.rev,cur.rev+1);return fresh;
+              });
+              if(location.hash==='#demo')location.reload();
+            }catch(e){N(e.message)}
+          }}>Reset demo</button>
+        </aside>}
         {offer&&personal&&!cloud&&<Login prompt/>}
         <div className={page === "Today" ? "gcols" : ""}>{content()}</div>
       </main>
